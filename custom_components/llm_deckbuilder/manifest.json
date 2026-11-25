@@ -1,0 +1,13 @@
+{
+  "domain": "llm_deckbuilder",
+  "name": "LLM Deckbuilder",
+  "codeowners": ["@gabrlknght"],
+  "config_flow": true,
+  "dependencies": ["frontend", "http"],
+  "documentation": "https://github.com/gabrlknght/ha-llm-deckbuilder",
+  "integration_type": "service",
+  "iot_class": "local_push",
+  "issue_tracker": "https://github.com/gabrlknght/ha-llm-deckbuilder/issues",
+  "requirements": [],
+  "version": "0.1.0"
+}

@@ -1,0 +1,68 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Connect to LLM Deckbuilder",
+        "description": "Run LLM Deckbuilder where Home Assistant can reach it (the installed service, `--serve`, or Docker). In the app, open Share → Home Assistant to see its address and make a read-only token.",
+        "data": {
+          "url": "Address",
+          "token": "Read-only token"
+        },
+        "data_description": {
+          "url": "For example http://192.168.1.20:9876",
+          "token": "Starts with ldb_ro_. Leave it empty if the app's sign-in is off (ACCESS_KEY=off)."
+        }
+      },
+      "reauth_confirm": {
+        "title": "New token needed",
+        "description": "LLM Deckbuilder at {url} didn't accept the token. It may have been revoked or replaced. Make a new one in the app (Share → Home Assistant) and paste it here.",
+        "data": {
+          "token": "Read-only token"
+        }
+      },
+      "reconfigure": {
+        "title": "Change the address or token",
+        "data": {
+          "url": "Address",
+          "token": "Read-only token"
+        },
+        "data_description": {
+          "token": "Leave it empty to keep the current token."
+        }
+      }
+    },
+    "error": {
+      "cannot_connect": "Couldn't reach LLM Deckbuilder at that address. Check that it's running for your network and that the port is right.",
+      "invalid_auth": "The app didn't accept the token. Make a new one in Share → Home Assistant.",
+      "rate_limited": "Too many wrong tokens from Home Assistant in the last minute. Wait a minute, then try again."
+    },
+    "abort": {
+      "already_configured": "This LLM Deckbuilder is already set up.",
+      "reauth_successful": "The new token works.",
+      "reconfigure_successful": "Saved."
+    }
+  },
+  "entity": {
+    "sensor": {
+      "top_model": {
+        "name": "Top model"
+      },
+      "kept": {
+        "name": "Kept",
+        "unit_of_measurement": "models"
+      },
+      "dropped": {
+        "name": "Dropped",
+        "unit_of_measurement": "models"
+      },
+      "to_review": {
+        "name": "To review",
+        "unit_of_measurement": "models"
+      },
+      "total": {
+        "name": "Cards",
+        "unit_of_measurement": "models"
+      }
+    }
+  }
+}
