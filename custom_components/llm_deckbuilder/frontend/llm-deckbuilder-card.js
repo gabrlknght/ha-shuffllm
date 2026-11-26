@@ -1,5 +1,5 @@
 // LLM Deckbuilder card for Home Assistant. Built by scripts/build_card.py
-// from card/card.js and LLM Deckbuilder v1.0.0-rc16-7-ge1d593d (static/makers.js,
+// from card/card.js and LLM Deckbuilder v1.0.0-rc16-31-g3c3d386 (static/makers.js,
 // static/share-draw.js, static/i18n). GPL-3.0. Don't edit: rebuild.
 (function () {
 const NS = {};
@@ -78,9 +78,14 @@ const NS = {};
 //   t(key, vars)  translations (the i18n/*.json keys)
 //   lang()        language code for dates
 //   theme()       'dark' or 'light' when opts.theme doesn't say
+// opts.palette, when given, replaces the theme's colours (the Home Assistant
+// card's clear theme builds one from the dashboard's). With `clear: true`
+// in it, the background is left transparent.
 //   asset(path)   URL of a bundled file (logo.svg, badges/…, makers/…)
 //   fontsReady()  resolves once Inter and Orbitron can be drawn with
 //   makers        makers.js
+//   history()     optional: the scoreboard's "history" (Stats draws its
+//                 history panels from it; without it, only the numbers)
 (function (root) {
   const REPO = 'github.com/gabrlknght/llm-deckbuilder';
   const REPO_URL = 'https://' + REPO;
@@ -133,10 +138,13 @@ const NS = {};
       const metaOf = m => [makerName(m), m.provider, m.quant, m.size_gb ? m.size_gb.toFixed(1) + ' GB' : ''].filter(Boolean);
       const statusOf = m => m.approved === true ? t('sb.kept') : m.approved === false ? t('sb.dropped') : t('filter.unseen');
       const theme = () => (PALETTES[opts.theme] ? opts.theme : env.theme());
+      const palette = () => opts.palette || PALETTES[theme()];
 
       function defaultTitle() {
         if (opts.mode === 'board') return t('share.titleBoard');
         if (opts.mode === 'card') return t('share.titleCard'); // the card itself shows the name
+        if (opts.mode === 'stats') return t('share.titleStats');
+        if (opts.mode === 'trends') return t('share.titleTrends');
         return t('share.titleDeck');
       }
       const title = () => (opts.title || '').trim() || defaultTitle();
@@ -165,10 +173,11 @@ const NS = {};
         const fonts = ['700 40px Orbitron', '900 40px Orbitron', '400 40px Inter', '600 40px Inter', '700 40px Inter'];
         await env.fontsReady();
         await Promise.all(fonts.map(f => document.fonts.load(f).catch(() => {})));
-        const P = PALETTES[theme()];
+        const P = palette();
         const [logo, badge] = await Promise.all([loadImg(env.asset('logo.svg')), loadImg(env.asset(P.badge))]);
-        // Maker logos for the cards that show one
-        const ids = [...new Set(models.filter(makers.showsLogo).map(m => makers.makerOf(m).id))];
+        // Maker logos for the cards that show one; Stats shows every maker's
+        const ids = [...new Set((opts.mode === 'stats' || opts.mode === 'trends' ? models.map(m => makers.makerOf(m)).filter(Boolean).map(mk => mk.id)
+          : models.filter(makers.showsLogo).map(m => makers.makerOf(m).id)))];
         const imgs = await Promise.all(ids.map(id => loadImg(env.asset(makers.logoURL(makers.byId[id])))));
         makerImgs = Object.fromEntries(ids.map((id, i) => [id, imgs[i]]));
         return { logo, badge };
@@ -259,6 +268,7 @@ const NS = {};
       }
 
       function drawBackground(c, W, H, P, u) {
+        if (P.clear) return opts.bare ? undefined : drawFoil(c, W, u);
         c.fillStyle = P.bg; c.fillRect(0, 0, W, H);
         const g = c.createRadialGradient(W * 0.5, -H * 0.1, 0, W * 0.5, -H * 0.1, Math.max(W, H) * 0.9);
         g.addColorStop(0, P.glow); g.addColorStop(1, 'rgba(0,0,0,0)');
@@ -273,23 +283,37 @@ const NS = {};
           }
         }
         c.restore();
+        if (!opts.bare) drawFoil(c, W, u);
+      }
+      function drawFoil(c, W, u) {
         const foil = c.createLinearGradient(0, 0, W, 0);
         foil.addColorStop(0, '#4cc9f0'); foil.addColorStop(0.5, '#7aa2ff'); foil.addColorStop(1, '#f28fd0');
         c.fillStyle = foil; c.fillRect(0, 0, W, 10 * u);
       }
 
       // Header: logo, title, subtitle. Returns the y below it.
+      // opts.bare (the HA card's "Home Assistant default"): no header (the card
+      // shows Home Assistant's own), no foil, and opts.padPx of padding, given in
+      // displayed pixels against opts.shownWidth, like a Lovelace card's 16px.
+      function padFor(W, u) { return opts.bare && opts.padPx && opts.shownWidth ? opts.padPx * W / opts.shownWidth : 64 * u; }
+      function headHeight(u) { return opts.bare ? 4 * u : 204 * u; }
       function drawHeader(c, W, P, u, pad, img) {
+        if (opts.bare) return headHeight(u);
         const y = pad + 10 * u, logo = 96 * u;
         let x = pad;
         if (img.logo) { c.drawImage(img.logo, x, y, logo, logo); x += logo + 26 * u; }
         const max = W - x - pad;
         c.fillStyle = P.text; c.textAlign = 'left'; c.textBaseline = 'alphabetic';
-        sized(c, 700, DISPLAY, Math.round(58 * u), title(), max, Math.round(30 * u));
-        c.fillText(fit(c, title(), max), x, y + 54 * u);
-        c.font = `500 ${Math.round(28 * u)}px ${SANS}`; c.fillStyle = P.dim;
         const date = new Date().toLocaleDateString(env.lang(), { year: 'numeric', month: 'long' });
-        c.fillText(fit(c, t('share.imgSub', { date }), max), x, y + 94 * u);
+        // opts.subtitle: empty for the default, "-" for none, {date} for this month.
+        const sub = (opts.subtitle || '').trim();
+        const line = !sub ? t('share.imgSub', { date }) : sub === '-' ? '' : sub.replace(/\{date\}/g, date);
+        sized(c, 700, DISPLAY, Math.round(58 * u), title(), max, Math.round(30 * u));
+        c.fillText(fit(c, title(), max), x, y + (line ? 54 : 68) * u); // alone, it centres on the logo
+        if (line) {
+          c.font = `500 ${Math.round(28 * u)}px ${SANS}`; c.fillStyle = P.dim;
+          c.fillText(fit(c, line, max), x, y + 94 * u);
+        }
         return y + logo + 34 * u;
       }
 
@@ -306,21 +330,29 @@ const NS = {};
           const num = String(n); c.fillText(num, cx + 52 * u, y + h / 2 + 2 * u);
           const nw = c.measureText(num).width;
           c.font = `500 ${Math.round(24 * u)}px ${SANS}`; c.fillStyle = P.dim;
-          c.fillText(fit(c, label, cw - nw - 80 * u), cx + 66 * u + nw, y + h / 2 + 1 * u);
+          const lab = fit(c, label, cw - nw - 80 * u);
+          if (lab === label || lab.length > 4) c.fillText(lab, cx + 66 * u + nw, y + h / 2 + 1 * u); // too narrow for the word: dot and number only
         });
         return y + h + 30 * u;
       }
 
       // Branding along the bottom. Returns its height (0 when off).
-      function brandHeight(u) { return opts.brand === 'large' ? 170 * u : opts.brand === 'small' ? 76 * u : 0; }
+      function brandHeight(u) { return opts.brand === 'large' ? 170 * u : opts.brand === 'small' ? 76 * u : opts.brand === 'mark' ? 64 * u : 0; }
       function drawBrand(c, W, H, P, u, pad, img) {
         if (opts.brand === 'off') return;
+        if (opts.brand === 'mark') { // the HA card: only the Harbinger mark, centred, in the theme's dim colour
+          const mh = 26 * u, mw = mh * 2, x = (W - mw) / 2, y = H - 40 * u - mh / 2;
+          drawMark(c, x, y, mh, P.dim);
+          return { x: x / W, y: y / H, w: mw / W, h: mh / H };
+        }
         c.textBaseline = 'middle';
         if (opts.brand === 'small') {
           const y = H - 46 * u;
           c.font = `500 ${Math.round(24 * u)}px ${SANS}`;
           const txt = `${t('share.madeWith')} · ${REPO}`;
-          const tw = c.measureText(txt).width, mh = 26 * u, total = mh * 2 + 14 * u + tw;
+          const mh = 26 * u, room = W - pad * 2 - mh * 2 - 14 * u;
+          if (c.measureText(txt).width > room) sized(c, 500, SANS, Math.round(24 * u), txt, room, Math.round(12 * u)); // narrow: smaller
+          const tw = c.measureText(txt).width, total = mh * 2 + 14 * u + tw;
           let x = (W - total) / 2;
           drawMark(c, x, y - mh / 2, mh, P.mark);
           c.fillStyle = P.dim; c.textAlign = 'left'; c.fillText(txt, x + mh * 2 + 14 * u, y);
@@ -354,7 +386,7 @@ const NS = {};
       function drawBoard(c, box, P, u) {
         const sections = [{ kind: 'winners', list: ranked(true).slice(0, opts.top) }];
         if (opts.losers) sections.push({ kind: 'losers', list: ranked(false).slice(0, opts.top) });
-        const cols = sections.length > 1 && box.w > box.h * 1.3 ? 2 : 1;
+        const cols = opts.fit ? fitBoardCols(box.w) : sections.length > 1 && box.w > box.h * 1.3 ? 2 : 1;
         const colGap = 36 * u, colW = (box.w - colGap * (cols - 1)) / cols;
         const headH = 64 * u, gap = 14 * u, secGap = 26 * u;
         // rows per column, then the biggest row height that fits
@@ -390,7 +422,8 @@ const NS = {};
             s.list.forEach((m, i) => {
               if (y + rowH > box.y + box.h + 1) return;
               shown++;
-              drawRow(c, x, y, colW, rowH, m, i + 1, win, P, u, beside);
+              if (opts.fit && colW < FIT_NARROW) drawRowNarrow(c, x, y, colW, rowH, m, i + 1, win, P);
+              else drawRow(c, x, y, colW, rowH, m, i + 1, win, P, u, beside);
               y += rowH + gap;
             });
           });
@@ -449,6 +482,29 @@ const NS = {};
             c.fillText(fit(c, meta, (besideStars ? right - starW : right) - mx), mx, y + h / 2 + 22 * k); // never under the stars
           }
         }
+      }
+
+      // A board row for narrow columns (fit only): rank, mark and the whole
+      // width for the name on top; stars, details and score under it.
+      function drawRowNarrow(c, x, y, w, h, m, place, win, P) {
+        rr(c, x, y, w, h, 14); c.fillStyle = P.surface; c.fill();
+        c.strokeStyle = win && place <= 3 ? PODIUM[place - 1] + '88' : P.border; c.lineWidth = 2; c.stroke();
+        const color = win ? (place <= 3 ? PODIUM[place - 1] : P.green) : P.red, th = 46, tw = 32, top = y + 16, cy = top + th / 2;
+        const fw = flaps(c, x + 16, top, String(place).padStart(2, '0'), tw, th, color, P);
+        const mx = x + 16 + fw + 14 + 21, logo = makerImg(m);
+        if (logo) logoDisc(c, mx, cy, 21, logo);
+        else { c.font = `400 36px ${SANS}`; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillStyle = P.text; c.fillText(emojiOf(m), mx, cy + 2); }
+        const nx = mx + 21 + 14, right = x + w - 16;
+        c.textAlign = 'left'; c.textBaseline = 'middle'; c.fillStyle = P.text;
+        sized(c, 700, SANS, 30, m.name, right - nx, 24);
+        c.fillText(fit(c, m.name, right - nx), nx, cy + 1);
+        const ly = y + h - 28;
+        c.font = `700 22px ${SANS}`; c.textAlign = 'right'; c.fillStyle = P.dim;
+        const score = `${scoreOf(m)} ${t('share.pts')}`; c.fillText(score, right, ly);
+        const sw = c.measureText(score).width;
+        let lx = x + 16 + stars(c, x + 16, ly, 22, m.rating, P) + 14;
+        const meta = opts.meta ? metaOf(m).join(' · ') : '';
+        if (meta) { c.fillStyle = P.dim; c.font = `500 20px ${SANS}`; c.textAlign = 'left'; c.fillText(fit(c, meta, right - sw - 14 - lx), lx, ly); }
       }
 
       // ── Trading cards ──
@@ -569,23 +625,410 @@ const NS = {};
         return { shown: 1, wanted: 1 };
       }
 
+      // ── Stats: the app's 📊 view, laid out for the image's shape ──
+      // History comes from env.history() (the scoreboard's "history"); without
+      // it, only the numbers that the cards themselves give are drawn.
+      const hist = () => (env.history && env.history()) || null;
+      const makerRows = () => {
+        const rows = new Map();
+        for (const m of models) {
+          const mk = makers.makerOf(m), key = mk ? mk.id : '';
+          if (!rows.has(key)) rows.set(key, { mk, kept: 0, dropped: 0, unseen: 0, n: 0 });
+          const r = rows.get(key);
+          r.n++;
+          if (m.approved === true) r.kept++; else if (m.approved === false) r.dropped++; else r.unseen++;
+        }
+        return [...rows.values()].sort((a, b) => (!a.mk) - (!b.mk) || b.n - a.n || b.kept - a.kept);
+      };
+      // Monday-start weeks, local time: the last 12 at most, 4 at least
+      function statsWeeks(h) {
+        const weekStart = d => { const x = new Date(d); x.setHours(0, 0, 0, 0); x.setDate(x.getDate() - ((x.getDay() + 6) % 7)); return x; };
+        const day = s => { const [y, m, d] = String(s).split('-').map(Number); return new Date(y, m - 1, d); };
+        const now = weekStart(new Date()), first = h.first ? weekStart(day(h.first)) : now;
+        const n = Math.min(12, Math.max(4, Math.round((now - first) / (7 * 86400000)) + 1));
+        const weeks = Array.from({ length: n }, (_, i) => { const d = new Date(now); d.setDate(d.getDate() - 7 * (n - 1 - i)); return { d, added: 0, kept: 0, dropped: 0 }; });
+        for (const e of h.days || []) {
+          const w = weeks.find(w => w.d.getTime() === weekStart(day(e.date)).getTime());
+          if (w) { w.added += e.added || 0; w.kept += e.kept || 0; w.dropped += e.dropped || 0; }
+        }
+        return weeks;
+      }
+      function panel(c, b, P, u, titleKey) { // a panel with its title; returns the box under the title
+        rr(c, b.x, b.y, b.w, b.h, 18 * u); c.fillStyle = P.surface; c.fill();
+        c.strokeStyle = P.border; c.lineWidth = 2 * u; c.stroke();
+        const ip = 26 * u;
+        c.fillStyle = P.text; c.textAlign = 'left'; c.textBaseline = 'middle';
+        sized(c, 700, DISPLAY, Math.round(30 * u), t(titleKey), b.w - ip * 2, Math.round(20 * u));
+        c.fillText(fit(c, t(titleKey), b.w - ip * 2), b.x + ip, b.y + ip + 16 * u);
+        return { x: b.x + ip, y: b.y + ip + 52 * u, w: b.w - ip * 2, h: b.h - ip * 2 - 52 * u };
+      }
+      function mark(c, cx, cy, r, m) { // a card's maker logo, or its emoji
+        const img = m && m.id != null ? makerImg(m) : null;
+        if (img) return logoDisc(c, cx, cy, r, img);
+        c.font = `400 ${Math.round(r * 1.7)}px ${SANS}`; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillStyle = P0().text;
+        c.fillText(m && m.id != null ? emojiOf(m) : '🃏', cx, cy + r * 0.08);
+      }
+      const P0 = () => palette();
+
+      function drawTiles(c, b, P, u, cols) {
+        const h = hist(), kept = models.filter(m => m.approved === true).length, dropped = models.filter(m => m.approved === false).length;
+        const tiles = [[models.length, 'stats.cards', P.text], [kept, 'stats.kept', P.green], [dropped, 'stats.dropped', P.red],
+          [models.length - kept - dropped, 'stats.unseen', P.gold]];
+        if (h) tiles.push([h.flips || 0, 'stats.flips', P.text]);
+        tiles.push([new Set(models.map(m => (makers.makerOf(m) || {}).id).filter(Boolean)).size, 'stats.makers', P.text]);
+        const rows = Math.ceil(tiles.length / cols), gap = 16 * u;
+        const tw = (b.w - gap * (cols - 1)) / cols, th = (b.h - gap * (rows - 1)) / rows;
+        tiles.forEach(([n, key, color], i) => {
+          const r = Math.floor(i / cols), inRow = Math.min(cols, tiles.length - r * cols);
+          const left = b.x + (b.w - (inRow * tw + (inRow - 1) * gap)) / 2;
+          const x = left + (i % cols) * (tw + gap), y = b.y + r * (th + gap);
+          rr(c, x, y, tw, th, 16 * u); c.fillStyle = P.surface; c.fill(); c.strokeStyle = P.border; c.lineWidth = 2 * u; c.stroke();
+          c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillStyle = color;
+          c.font = `700 ${Math.round(Math.min(th * 0.42, 64 * u))}px ${DISPLAY}`; c.fillText(String(n), x + tw / 2, y + th * 0.42);
+          c.fillStyle = P.dim;
+          sized(c, 600, SANS, Math.round(Math.min(th * 0.17, 24 * u)), t(key), tw - 20 * u, Math.round(16 * u));
+          c.fillText(fit(c, t(key), tw - 20 * u), x + tw / 2, y + th * 0.78);
+        });
+      }
+
+      function drawMakers(c, b, P, u) {
+        const box = panel(c, b, P, u, 'stats.byMaker'), list = makerRows();
+        if (!list.length) return;
+        const max = Math.max(...list.map(r => r.n)), rowH = 66 * u, gap = 12 * u;
+        const fitRows = Math.max(1, Math.floor((box.h + gap) / (rowH + gap)));
+        let shown = list;
+        if (list.length > fitRows) { // the rest as one "Other" row
+          const rest = list.slice(fitRows - 1).reduce((a, r) => ({ mk: null, kept: a.kept + r.kept, dropped: a.dropped + r.dropped, unseen: a.unseen + r.unseen, n: a.n + r.n }), { mk: null, kept: 0, dropped: 0, unseen: 0, n: 0 });
+          shown = [...list.slice(0, fitRows - 1), rest];
+        }
+        const bmax = Math.max(max, ...shown.map(r => r.n));
+        shown.forEach((r, i) => {
+          const y = box.y + i * (rowH + gap), rad = 15 * u;
+          const logo = r.mk && makerImgs[r.mk.id];
+          if (logo) logoDisc(c, box.x + rad, y + 18 * u, rad, logo);
+          else { c.font = `400 ${Math.round(24 * u)}px ${SANS}`; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillStyle = P.text; c.fillText('🃏', box.x + rad, y + 19 * u); }
+          c.textAlign = 'right'; c.textBaseline = 'middle'; c.fillStyle = P.dim; c.font = `600 ${Math.round(22 * u)}px ${SANS}`;
+          const count = t('stats.keptOf', { k: r.kept, n: r.n }); c.fillText(count, box.x + box.w, y + 18 * u);
+          const cw = c.measureText(count).width;
+          c.textAlign = 'left'; c.fillStyle = P.text; c.font = `700 ${Math.round(25 * u)}px ${SANS}`;
+          c.fillText(fit(c, r.mk ? r.mk.name : t('stats.other'), box.w - rad * 2 - 14 * u - cw - 16 * u), box.x + rad * 2 + 14 * u, y + 18 * u);
+          const by = y + 42 * u, bh = 14 * u;
+          rr(c, box.x, by, box.w, bh, bh / 2); c.fillStyle = P.surface2; c.fill();
+          c.save(); rr(c, box.x, by, box.w * r.n / bmax, bh, bh / 2); c.clip();
+          let x = box.x;
+          [[r.kept, P.green], [r.dropped, P.red], [r.unseen, P.gold]].forEach(([n, col]) => {
+            const w = box.w * n / bmax; c.fillStyle = col; c.fillRect(x, by, w, bh); x += w;
+          });
+          c.restore();
+        });
+      }
+
+      function drawTime(c, b, P, u) {
+        const box = panel(c, b, P, u, 'stats.time'), h = hist();
+        if (!h) return;
+        const weeks = statsWeeks(h), n = weeks.length, legendH = 40 * u, labelH = 36 * u;
+        const base = box.y + box.h - legendH - labelH, top = box.y + 30 * u, slot = box.w / n;
+        const max = Math.max(1, ...weeks.flatMap(w => [w.added, w.kept, w.dropped]));
+        const bw = Math.min(26 * u, (slot - 10 * u) / 3 - 3 * u), cols = [P.accent, P.green, P.red];
+        c.fillStyle = P.border; c.fillRect(box.x, base, box.w, 2 * u);
+        c.font = `600 ${Math.round(20 * u)}px ${SANS}`;
+        const label = w => w.d.toLocaleDateString(env.lang(), { month: 'short', day: 'numeric' });
+        const every = Math.max(1, Math.ceil((c.measureText(label(weeks[0])).width + 16 * u) / slot));
+        weeks.forEach((w, i) => {
+          const x0 = box.x + i * slot + (slot - (3 * bw + 6 * u)) / 2;
+          [w.added, w.kept, w.dropped].forEach((v, j) => {
+            if (!v) return;
+            const bh = Math.max(3 * u, v / max * (base - top)), x = x0 + j * (bw + 3 * u);
+            rr(c, x, base - bh, bw, bh, Math.min(4 * u, bw / 3)); c.fillStyle = cols[j]; c.fill();
+            if (bw >= 14 * u) { c.fillStyle = P.dim; c.font = `600 ${Math.round(17 * u)}px ${SANS}`; c.textAlign = 'center'; c.textBaseline = 'bottom'; c.fillText(String(v), x + bw / 2, base - bh - 4 * u); }
+          });
+          if ((n - 1 - i) % every === 0) {
+            c.fillStyle = P.dim; c.font = `600 ${Math.round(20 * u)}px ${SANS}`; c.textAlign = 'center'; c.textBaseline = 'middle';
+            c.fillText(label(w), box.x + (i + 0.5) * slot, base + labelH / 2 + 4 * u);
+          }
+        });
+        legend(c, box.x, box.y + box.h - legendH / 2, [[P.accent, 'stats.added'], [P.green, 'stats.kept'], [P.red, 'stats.dropped']], P, u);
+      }
+      function legend(c, x, y, items, P, u) {
+        c.font = `600 ${Math.round(20 * u)}px ${SANS}`; c.textAlign = 'left'; c.textBaseline = 'middle';
+        items.forEach(([col, key]) => {
+          rr(c, x, y - 8 * u, 16 * u, 16 * u, 4 * u); c.fillStyle = col; c.fill();
+          c.fillStyle = P.dim; c.fillText(t(key), x + 24 * u, y + 1 * u); x += 24 * u + c.measureText(t(key)).width + 26 * u;
+        });
+      }
+
+      // Rows of cards (changes of mind, recent activity): mark, name, a line under it, and a right-hand note
+      function cardRows(c, box, P, u, rows, empty) {
+        if (!rows.length) {
+          c.fillStyle = P.dim; c.font = `500 ${Math.round(22 * u)}px ${SANS}`; c.textAlign = 'left'; c.textBaseline = 'top';
+          wrap(c, t(empty), box.w, 3).forEach((l, i) => c.fillText(l, box.x, box.y + i * 30 * u));
+          return;
+        }
+        const rowH = 66 * u, gap = 10 * u, fitN = Math.max(1, Math.floor((box.h + gap) / (rowH + gap)));
+        rows.slice(0, fitN).forEach((r, i) => {
+          const y = box.y + i * (rowH + gap), cy = y + rowH / 2;
+          rr(c, box.x, y, box.w, rowH, 12 * u); c.fillStyle = P.surface2; c.fill();
+          mark(c, box.x + 36 * u, cy, 20 * u, r.m);
+          // Narrow rows: the note moves under the name, so the name keeps the width
+          const narrow = box.w < 520 * u, tx = box.x + 70 * u, right = box.x + box.w - 18 * u, sy = cy + 16 * u;
+          c.textAlign = 'right'; c.textBaseline = 'middle'; c.font = `700 ${Math.round((narrow ? 18 : 20) * u)}px ${SANS}`; c.fillStyle = r.noteColor;
+          const note = r.note ? fit(c, r.note, (right - tx) * (narrow ? 0.55 : 0.42)) : '', nw = note ? c.measureText(note).width : 0;
+          if (note) c.fillText(note, right, narrow ? sy : cy);
+          const max = right - tx - (nw && !narrow ? nw + 16 * u : 0), subMax = right - tx - (nw ? nw + 12 * u : 0);
+          c.textAlign = 'left'; c.fillStyle = P.text; c.font = `700 ${Math.round(24 * u)}px ${SANS}`;
+          c.fillText(fit(c, r.name, max), tx, cy - 13 * u);
+          c.fillStyle = P.dim; c.font = `500 ${Math.round(19 * u)}px ${SANS}`;
+          c.fillText(fit(c, r.sub, narrow ? subMax : max), tx, sy);
+        });
+      }
+      const statusNote = (m, P) => m && m.approved === true ? [t('badge.kept'), P.green] : m && m.approved === false ? [t('badge.dropped'), P.red] : m && m.id != null ? [t('badge.new'), P.dim] : ['', P.dim];
+      function drawMind(c, b, P, u) {
+        const box = panel(c, b, P, u, 'stats.mind'), h = hist();
+        if (!h) return;
+        cardRows(c, box, P, u, (h.mind || []).map(r => {
+          const m = byId(r.id) || { name: r.name }, [note, noteColor] = statusNote(m, P);
+          const tally = `✓${r.kept} ✕${r.dropped}`;
+          return { m, name: m.name, sub: box.w < 520 * u ? `⇄ ${r.flips} · ${tally}` : `${t('rec.flips', { n: r.flips })} · ${tally}`, note, noteColor };
+        }), 'stats.mindNone');
+      }
+      const REC = { added: 'rec.ev.added', kept: 'rec.ev.kept', dropped: 'rec.ev.dropped', cleared: 'rec.ev.cleared', deleted: 'rec.ev.deleted' };
+      function recText(e) {
+        const stars = n => n > 0 ? '★'.repeat(n) : '☆';
+        if (e.kind === 'added') return t(e.detail === 'import' ? 'rec.ev.imported' : 'rec.ev.added');
+        if (e.kind === 'rated') {
+          const to = Number(String(e.detail).split('>')[1]);
+          return t('rec.ev.ratedFirst', { to: stars(to) }); // the new rating only: rows are narrow
+        }
+        return t(REC[e.kind] || 'rec.ev.added');
+      }
+      function drawRecent(c, b, P, u) {
+        const box = panel(c, b, P, u, 'stats.recent'), h = hist();
+        if (!h) return;
+        const when = at => { const d = new Date(at); return d.toLocaleDateString(env.lang(), { month: 'short', day: 'numeric' }) + ' ' + d.toLocaleTimeString(env.lang(), { hour: '2-digit', minute: '2-digit' }); };
+        const col = { kept: P.green, dropped: P.red, rated: P.gold };
+        cardRows(c, box, P, u, (h.recent || []).map(e => {
+          const m = byId(e.model_id) || { name: e.name };
+          return { m, name: m.name, sub: when(e.at), note: recText(e), noteColor: col[e.kind] || P.dim };
+        }), 'stats.recentNone');
+      }
+
+      // ── Trends: the last 30 days as a few plain sentences, green for what
+      // rose and red for what fell. From the scoreboard's history.trends,
+      // which the app works out from the battle record with plain rules.
+      // trendInsights() gives { rising, falling }, each [{ text, name, m }];
+      // the app's Stats view lists the same sentences.
+      const trendsOf = () => { const h = hist(); return h && h.trends && Array.isArray(h.trends.items) ? h.trends : null; };
+      const shortDay = d => { const [y, mo, da] = String(d || '').split('-').map(Number); return y ? new Date(y, mo - 1, da).toLocaleDateString(env.lang(), { month: 'short', day: 'numeric' }) : ''; };
+      const insightCount = () => (+opts.insights === 5 ? 5 : 3);
+      function trendInsights() {
+        const tr = trendsOf(), rising = [], falling = [];
+        if (!tr) return { rising, falling, quiet: t('trends.none') };
+        const card = it => byId(it.id) || { name: it.name };
+        const stars = d => String(d || '').split('>').map(n => `${n}★`);
+        const say = (list, key, it, vars = {}) => {
+          const m = card(it), name = vars.name || m.name;
+          list.push({ text: t(key, { name, from: it.from, to: it.to, n: it.flips, date: shortDay(it.date), ...vars }), name, m });
+        };
+        // Maker of the month: the most cards kept in the window, at least two
+        const tally = new Map();
+        for (const id of tr.kept_ids || []) { const m = byId(id), mk = m && makers.makerOf(m); if (mk) { const r = tally.get(mk.id) || { mk, m, n: 0 }; r.n++; tally.set(mk.id, r); } }
+        const top = [...tally.values()].sort((a, b) => b.n - a.n)[0];
+        let maker = top && top.n >= 2 ? { text: t('trends.s.maker', { name: top.mk.name, n: top.n }), name: top.mk.name, m: top.m } : null;
+        for (const it of tr.items) {
+          const [a, b] = stars(it.detail);
+          switch (it.kind) {
+            case 'held': say(rising, 'trends.s.held', it); if (maker) { rising.push(maker); maker = null; } break;
+            case 'new': say(rising, 'trends.s.new', it); break;
+            case 'up': say(rising, it.why === 'rated' ? 'trends.s.upRated' : it.why === 'kept' ? 'trends.s.upKept' : 'trends.s.upPassed', it, { a, b }); break;
+            case 'entered': say(rising, it.why === 'rated' ? 'trends.s.backRated' : 'trends.s.backKept', it, { a, b }); break;
+            case 'down': say(falling, it.why === 'rated' ? 'trends.s.downRated' : 'trends.s.downPassed', it, { a, b }); break;
+            case 'dropped': say(falling, it.from ? 'trends.s.droppedFrom' : 'trends.s.dropped', it); break;
+            case 'mind': say(falling, 'trends.s.mind', it); break;
+          }
+        }
+        if (maker) rising.splice(rising.length ? 1 : 0, 0, maker);
+        const n = insightCount();
+        return { rising: rising.slice(0, n), falling: falling.slice(0, n),
+          quiet: rising.length + falling.length ? '' : tr.last ? t('trends.quiet', { date: shortDay(tr.last) }) : t('trends.none') };
+      }
+      const alpha = (hex, a) => { const h = String(hex).replace('#', ''); if (h.length !== 6) return hex; const n = parseInt(h, 16); return `rgba(${n >> 16},${(n >> 8) & 255},${n & 255},${a})`; };
+      // A sentence with its model's name in bold, wrapped to w. Returns lines of [text, bold] runs.
+      function richLines(c, text, name, w, size) {
+        const reg = `500 ${size}px ${SANS}`, bold = `700 ${size}px ${SANS}`;
+        const at = name ? text.indexOf(name) : -1;
+        const runs = at < 0 ? [[text, false]] : [[text.slice(0, at), false], [name, true], [text.slice(at + name.length), false]];
+        const words = [];
+        runs.forEach(([s, b]) => s.split(/(\s+)/).forEach(p => { if (p) words.push([p, b]); }));
+        const lines = [[]]; let lw = 0;
+        for (const [p, b] of words) {
+          c.font = b ? bold : reg; const pw = c.measureText(p).width;
+          if (lw + pw > w && lw > 0 && p.trim()) { lines.push([]); lw = 0; }
+          if (!lines[lines.length - 1].length && !p.trim()) continue;
+          lines[lines.length - 1].push([p, b]); lw += pw;
+        }
+        return lines;
+      }
+      // One insight: a tinted block with a bar in the tone's colour, the maker logo, and the sentence
+      const tweetH = (c, it, w, size) => Math.max(richLines(c, it.text, it.name, w - size * 3.4, size).length * size * 1.4 + size * 1.3, size * 3.1);
+      function drawTweet(c, x, y, w, it, tone, P, size) {
+        const lines = richLines(c, it.text, it.name, w - size * 3.4, size), h = tweetH(c, it, w, size), r = size * 0.5;
+        rr(c, x, y, w, h, r); c.fillStyle = alpha(tone, 0.10); c.fill();
+        c.save(); rr(c, x, y, w, h, r); c.clip(); c.fillStyle = tone; c.fillRect(x, y, size * 0.22, h); c.restore();
+        mark(c, x + size * 1.55, y + size * 1.55, size * 0.72, it.m);
+        c.textAlign = 'left'; c.textBaseline = 'alphabetic'; c.fillStyle = P.text;
+        lines.forEach((runs, i) => {
+          let lx = x + size * 2.75; const ly = y + size * 0.65 + size * 1.05 + i * size * 1.4;
+          runs.forEach(([p, b]) => { c.font = `${b ? 700 : 500} ${size}px ${SANS}`; c.fillText(p, lx, ly); lx += c.measureText(p).width; });
+        });
+        return h;
+      }
+      // A side: its heading (▲ Rising / ▼ Falling) and its sentences. Returns the height used.
+      function trendSide(c, x, y, w, list, up, P, size, draw) {
+        const tone = up ? P.green : P.red, head = size * 1.9, gap = size * 0.6;
+        if (draw) {
+          c.fillStyle = tone; c.textAlign = 'left'; c.textBaseline = 'middle';
+          c.font = `700 ${Math.round(size * 1.05)}px ${DISPLAY}`; c.fillText(`${up ? '▲' : '▼'} ${t(up ? 'trends.rising' : 'trends.falling')}`, x, y + head / 2 - size * 0.2);
+        }
+        let h = head;
+        list.forEach(it => { h += (draw ? drawTweet(c, x, y + h, w, it, tone, P, size) : tweetH(c, it, w, size)) + gap; });
+        return h - gap;
+      }
+      // Lay out both sides in a box at a text size: side by side when wide, else stacked.
+      function trendLayout(c, b, size, P, draw) {
+        const ins = trendInsights(), gap = size * 1.4, sides = [[ins.rising, true], [ins.falling, false]].filter(([l]) => l.length);
+        if (!sides.length) {
+          if (draw) { c.fillStyle = P.dim; c.font = `500 ${size}px ${SANS}`; c.textAlign = 'left'; c.textBaseline = 'top'; wrap(c, ins.quiet, b.w, 4).forEach((l, i) => c.fillText(l, b.x, b.y + i * size * 1.4)); }
+          return size * 2.8;
+        }
+        if (b.w >= size * 34 && sides.length === 2) {
+          const cw = (b.w - gap) / 2;
+          return Math.max(...sides.map(([l, up], i) => trendSide(c, b.x + i * (cw + gap), b.y, cw, l, up, P, size, draw)));
+        }
+        let y = 0;
+        sides.forEach(([l, up]) => { y += trendSide(c, b.x, b.y + y, b.w, l, up, P, size, draw) + gap; });
+        return y - gap;
+      }
+      const measureCtx = () => document.createElement('canvas').getContext('2d');
+      function drawTrendsView(c, box, P, u) {
+        // The largest text that fits, from 34 down to 20 (in image units)
+        let size = 20 * u;
+        for (let s = 34; s >= 20; s -= 2) { if (trendLayout(c, box, s * u, P, false) <= box.h) { size = s * u; break; } }
+        trendLayout(c, box, size, P, true);
+        const ins = trendInsights();
+        return { shown: ins.rising.length + ins.falling.length, wanted: ins.rising.length + ins.falling.length };
+      }
+      // Trends, fitted: text at 26 (about 15 px on a dashboard), as tall as the sentences need
+      function trendsFit(w, d) {
+        const P = d ? d.P : palette(), c = d ? d.c : measureCtx();
+        return trendLayout(c, { x: d ? d.x : 0, y: d ? d.y : 0, w }, 26, P, !!d);
+      }
+
+      function drawStatsView(c, box, P, u) {
+        const gap = 24 * u, { x, y, w, h } = box, has = !!hist();
+        const split = (b, f) => [{ ...b, h: b.h * f - gap / 2 }, { ...b, y: b.y + b.h * f + gap / 2, h: b.h * (1 - f) - gap / 2 }];
+        const cols = (b, fs) => { let cx = b.x; const tw = b.w - gap * (fs.length - 1); return fs.map(f => { const r = { ...b, x: cx, w: tw * f }; cx += tw * f + gap; return r; }); };
+        if (w > h * 1.3 && w >= 1400 * u) { // wide: numbers across the top, then makers | over time and changes of mind | recent
+          const tilesH = 150 * u, rest = { x, y: y + tilesH + gap, w, h: h - tilesH - gap };
+          drawTiles(c, { x, y, w, h: tilesH }, P, u, 6);
+          if (!has) return drawMakers(c, rest, P, u);
+          const [a, mid, r] = cols(rest, [0.3, 0.4, 0.3]);
+          drawMakers(c, a, P, u);
+          if (mid.h < 560 * u) drawTime(c, mid, P, u); // short (large branding): the chart needs the height more
+          else { const [tm, mm] = split(mid, 0.5); drawTime(c, tm, P, u); drawMind(c, mm, P, u); }
+          drawRecent(c, r, P, u);
+        } else if (h > w * 1.3) { // tall: everything, stacked
+          const tilesH = 230 * u, rest = { x, y: y + tilesH + gap, w, h: h - tilesH - gap };
+          drawTiles(c, { x, y, w, h: tilesH }, P, u, 3);
+          if (!has) return drawMakers(c, rest, P, u);
+          const [mk, r1] = split(rest, 0.3), [tm, r2] = split(r1, 0.36), [mm, rc] = split(r2, 0.46);
+          drawMakers(c, mk, P, u); drawTime(c, tm, P, u); drawMind(c, mm, P, u); drawRecent(c, rc, P, u);
+        } else { // square: numbers, makers | over time
+          const tilesH = 260 * u, rest = { x, y: y + tilesH + gap, w, h: h - tilesH - gap };
+          drawTiles(c, { x, y, w, h: tilesH }, P, u, 3);
+          if (!has) return drawMakers(c, rest, P, u);
+          const [mk, tm] = cols(rest, [0.46, 0.54]);
+          drawMakers(c, mk, P, u); drawTime(c, tm, P, u);
+        }
+        return { shown: models.length, wanted: models.length };
+      }
+
+      // ── Fit: opts.fit = { width } draws at that width with text at its
+      // design size (u = 1), and as tall as the content needs, so narrow
+      // places (a dashboard column) get a re-flowed layout instead of a
+      // shrunken one. The Home Assistant card uses it.
+      const FIT_NARROW = 560, fitRow = w => (w < FIT_NARROW ? 128 : 112); // board rows
+      const fitBoardCols = w => (opts.losers && w >= 1200 ? 2 : 1);
+      function fitDeck(w, n) {
+        const gap = 28, cols = Math.max(1, Math.min(n, Math.floor((w + gap) / (400 + gap))));
+        const cw = Math.min((w - gap * (cols - 1)) / cols, 560);
+        return { ch: cw / 0.7, rows: Math.ceil(n / cols) };
+      }
+      const ownNumbers = () => opts.mode === 'stats' || opts.mode === 'trends';
+      function fitBody(w) { // the content's height at width w
+        if (opts.mode === 'stats') return statsFit(w, null);
+        if (opts.mode === 'trends') return trendsFit(w, null);
+        if (opts.mode === 'card') return w >= 1100 ? 640 : Math.min(w, 560) / 0.7;
+        if (opts.mode === 'board') {
+          const secs = [ranked(true).slice(0, opts.top)];
+          if (opts.losers) secs.push(ranked(false).slice(0, opts.top));
+          const cols = fitBoardCols(w), row = fitRow(cols === 2 ? (w - 36) / 2 : w);
+          const sec = l => 64 + Math.max(1, l.length) * (row + 14) - 14;
+          return cols === 2 ? Math.max(...secs.map(sec)) : secs.reduce((a, l) => a + sec(l), 0) + (secs.length - 1) * 26;
+        }
+        const g = fitDeck(w, picks().length);
+        return g.rows * g.ch + (g.rows - 1) * 28;
+      }
+      // Stats, fitted: the numbers, then the panels two to a row (one when narrow),
+      // each as tall as its rows. With `d` ({c, x, y, P}) it draws; it always returns the height.
+      function statsFit(w, d) {
+        const h = hist(), gap = 24, perRow = w >= 1000 ? 2 : 1;
+        const tileCols = w >= 1400 ? 6 : w >= 760 ? 3 : 2, tileRows = Math.ceil((h ? 6 : 5) / tileCols);
+        const tilesH = tileRows * 130 + (tileRows - 1) * 16, head = 104; // a panel's padding and title
+        const rows = n => (n ? n * 76 - 10 : 90);
+        const need = {
+          makers: head + Math.min(makerRows().length, 8) * 78 - 12, time: 380,
+          mind: head + rows(h && h.mind ? h.mind.length : 0), recent: head + rows(h && h.recent ? h.recent.length : 0),
+        };
+        const panels = h ? [['makers', drawMakers], ['time', drawTime], ['mind', drawMind], ['recent', drawRecent]] : [['makers', drawMakers]];
+        if (d) drawTiles(d.c, { x: d.x, y: d.y, w, h: tilesH }, d.P, 1, tileCols);
+        let y = tilesH + gap;
+        for (let i = 0; i < panels.length; i += perRow) {
+          const row = panels.slice(i, i + perRow), rh = Math.max(...row.map(([k]) => need[k]));
+          const pw = (w - gap * (row.length - 1)) / row.length;
+          if (d) row.forEach(([, draw], j) => draw(d.c, { x: d.x + j * (pw + gap), y: d.y + y, w: pw, h: rh }, d.P, 1));
+          y += rh + gap;
+        }
+        return y - gap;
+      }
+
       // Draw the whole image on `canvas` at full size.
       async function drawImage(canvas) {
         const img = await ready();
-        const [W, H] = SIZES[opts.size] || SIZES.phone;
+        let W, H, u;
+        if (opts.fit) { // as tall as the content: header, the stats row, the content, branding
+          u = 1; W = Math.max(480, Math.round(opts.fit.width));
+          const head = headHeight(1) + (opts.stats && !ownNumbers() ? 94 : 0), p = padFor(W, 1);
+          H = Math.ceil(head + fitBody(W - 2 * p) + p + brandHeight(1) + (opts.brand === 'large' ? 10 : 0));
+        } else {
+          [W, H] = SIZES[opts.size] || SIZES.phone;
+          u = Math.min(W, H) / 1080;
+        }
         canvas.width = W; canvas.height = H;
         const c = canvas.getContext('2d');
-        const P = PALETTES[theme()], u = Math.min(W, H) / 1080, pad = 64 * u;
+        const P = palette(), pad = padFor(W, u);
         drawBackground(c, W, H, P, u);
         let y = drawHeader(c, W, P, u, pad, img);
-        if (opts.stats) y = drawStats(c, pad, y, W - pad * 2, P, u);
+        if (opts.stats && !ownNumbers()) y = drawStats(c, pad, y, W - pad * 2, P, u); // Stats and Trends have their own numbers
         const box = { x: pad, y, w: W - pad * 2, h: H - y - pad - brandHeight(u) };
         if (opts.brand === 'large') box.h -= 10 * u;
-        const res = opts.mode === 'board' ? drawBoard(c, box, P, u)
+        const res = opts.mode === 'trends' ? (opts.fit ? (trendsFit(box.w, { c, x: box.x, y: box.y, P }), { shown: 1, wanted: 1 }) : drawTrendsView(c, box, P, u))
+          : opts.mode === 'stats' && opts.fit ? (statsFit(box.w, { c, x: box.x, y: box.y, P }), { shown: models.length, wanted: models.length })
+          : opts.mode === 'stats' ? drawStatsView(c, box, P, u) || { shown: models.length, wanted: models.length }
+          : opts.mode === 'board' ? drawBoard(c, box, P, u)
           : opts.mode === 'card' ? drawSingle(c, box, P, u)
           : drawDeck(c, box, P, u, picks());
-        drawBrand(c, W, H, P, u, pad, img);
-        return res;
+        const mark = drawBrand(c, W, H, P, u, pad, img);
+        return mark ? { ...res, mark } : res;
       }
 
       // ── Text ──
@@ -598,8 +1041,30 @@ const NS = {};
           return `${place ? place + '. ' : md ? '- ' : '• '}${emojiOf(m)} ${name}${meta ? ' · ' + meta : ''} · ${starText(m.rating)}${m.approved != null ? ' · ' + scoreOf(m) : ''}`;
         };
         const note = m => { if (opts.notes && m.notes) lines.push(md ? `   > ${m.notes}` : `   “${m.notes}”`); };
-        lines.push(md ? `# ${title()}` : `${opts.mode === 'board' ? '🏆' : '🃏'} ${title()}`, '');
-        if (opts.mode === 'board') {
+        lines.push(md ? `# ${title()}` : `${opts.mode === 'board' ? '🏆' : opts.mode === 'stats' ? '📊' : opts.mode === 'trends' ? '📈' : '🃏'} ${title()}`, '');
+        if (opts.mode === 'trends') {
+          const ins = trendInsights(), bullet = md ? '- ' : '• ';
+          lines.push(t('trends.window'), '');
+          [[ins.rising, 'trends.rising', '▲'], [ins.falling, 'trends.falling', '▼']].forEach(([list, key, sym]) => {
+            if (!list.length) return;
+            head(`${sym} ${t(key)}`);
+            list.forEach(it => lines.push(bullet + (md ? it.text.replace(it.name, `**${it.name}**`) : it.text)));
+            lines.push('');
+          });
+          if (ins.quiet) lines.push(ins.quiet);
+          while (lines[lines.length - 1] === '') lines.pop();
+        } else if (opts.mode === 'stats') {
+          const s = deckStats(), h = hist();
+          const nums = [[models.length, 'stats.cards'], [s.kept, 'stats.kept'], [s.dropped, 'stats.dropped'], [s.left, 'stats.unseen']];
+          if (h) nums.push([h.flips || 0, 'stats.flips']);
+          lines.push(nums.map(([n, k]) => `${t(k)} ${n}`).join(' · '), '');
+          head(t('stats.byMaker'));
+          makerRows().slice(0, 8).forEach(r => lines.push(`${md ? '- ' : '• '}${r.mk ? r.mk.name : t('stats.other')}: ${t('stats.keptOf', { k: r.kept, n: r.n })}`));
+          if (h && h.mind && h.mind.length) {
+            lines.push(''); head(t('stats.mind'));
+            h.mind.slice(0, 3).forEach((r, i) => lines.push(`${i + 1}. ${(byId(r.id) || r).name} · ${t('rec.flips', { n: r.flips })}`));
+          }
+        } else if (opts.mode === 'board') {
           const sections = [['lb.winners', ranked(true)]];
           if (opts.losers) sections.push(['lb.losers', ranked(false)]);
           sections.forEach(([key, list], i) => {
@@ -612,7 +1077,7 @@ const NS = {};
           const list = opts.mode === 'card' ? [cardModel()].filter(Boolean) : picks();
           list.forEach(m => { lines.push(row(m) + ` · ${statusOf(m)}`); note(m); });
         }
-        if (opts.stats) {
+        if (opts.stats && !ownNumbers()) {
           const s = deckStats();
           lines.push('', `${t('sb.kept')} ${s.kept} · ${t('sb.dropped')} ${s.dropped} · ${t('sb.left')} ${s.left}`);
         }
@@ -622,6 +1087,20 @@ const NS = {};
 
       // A short post for social sites: title, the top three, tags, link.
       function postText(limit) {
+        if (opts.mode === 'trends') { // the sentences, rising first
+          const ins = trendInsights(), body = [...ins.rising.map(i => `▲ ${i.text}`), ...ins.falling.map(i => `▼ ${i.text}`)];
+          const tail = [HASHTAGS]; if (opts.brand !== 'off') tail.push(`${t('share.madeWith')} ${REPO_URL}`);
+          for (let n = Math.min(4, body.length); n >= 0; n--) { const text = [title(), '', ...body.slice(0, n), '', ...tail].join('\n'); if ([...text].length <= limit) return text; }
+          return title().slice(0, limit);
+        }
+        if (opts.mode === 'stats') { // the numbers and the most-kept maker
+          const s = deckStats(), best = makerRows().filter(r => r.mk && r.kept).sort((a, b) => b.kept - a.kept)[0];
+          const body = [`${t('stats.cards')} ${models.length} · ${t('stats.kept')} ${s.kept} · ${t('stats.dropped')} ${s.dropped}`];
+          if (best) body.push(t('stats.top', { name: best.mk.name, k: best.kept, n: best.n }));
+          const tail = [HASHTAGS]; if (opts.brand !== 'off') tail.push(`${t('share.madeWith')} ${REPO_URL}`);
+          for (let n = body.length; n >= 0; n--) { const text = [title(), '', ...body.slice(0, n), '', ...tail].join('\n'); if ([...text].length <= limit) return text; }
+          return title().slice(0, limit);
+        }
         const list = opts.mode === 'board' ? ranked(true).slice(0, opts.top) : opts.mode === 'card' ? [cardModel()].filter(Boolean) : picks();
         const tail = [HASHTAGS];
         if (opts.brand !== 'off') tail.push(`${t('share.madeWith')} ${REPO_URL}`);
@@ -642,6 +1121,7 @@ const NS = {};
         picks: o => { use(o); return picks(); },
         cardModel: o => { use(o); return cardModel(); },
         ranked: (o, kept) => { use(o); return ranked(kept); },
+        trendInsights: o => { use(o); return trendInsights(); },
         emojiOf: m => emojiOf(m),
         scoreOf,
       };
@@ -651,9 +1131,9 @@ const NS = {};
 })(typeof window !== 'undefined' ? window : globalThis);
 
 })(NS);
-const STRINGS = {"en":{"brand.tagline":"Rate your LLMs like trading cards. Keep your best, clear out the rest.","card.local":"local","cat.chat":"Chat","cat.coder":"Coder","cat.creative":"Creative","cat.general":"General","cat.reasoning":"Reasoning","filter.unseen":"Unseen","lb.emptyLosers":"Drop a model and it will show up here.","lb.emptyWinners":"Keep a model and it will show up here.","lb.filtered":"Filtered by your search.","lb.losers":"Biggest losers","lb.note":"Score: 50 for a keep, plus 10 per star. Unreviewed models aren't ranked.","lb.row":"Place {place}: {name}, {stars}, {score} points. Open details","lb.top":"top {n}","lb.winners":"Best winners","sb.dropped":"Dropped","sb.kept":"Kept","sb.left":"To review","share.imgSub":"Rated by hand on my own hardware · {date}","share.madeWith":"Made with LLM Deckbuilder","share.pts":"pts","share.rankLine":"{status} · #{place} of {n} · {score} points","share.titleBoard":"My LLM rankings","share.titleCard":"My pick","share.titleDeck":"My LLM deck"},"es":{"brand.tagline":"Valora tus LLM como cartas coleccionables. Quédate con tus mejores y despeja el resto.","card.local":"local","cat.chat":"Chat","cat.coder":"Código","cat.creative":"Creativo","cat.general":"General","cat.reasoning":"Razonamiento","filter.unseen":"Sin revisar","lb.emptyLosers":"Descarta un modelo y aparecerá aquí.","lb.emptyWinners":"Conserva un modelo y aparecerá aquí.","lb.filtered":"Filtrado por tu búsqueda.","lb.losers":"Mayores perdedores","lb.note":"Puntuación: 50 por conservar, más 10 por estrella. Los modelos sin revisar no se clasifican.","lb.row":"Puesto {place}: {name}, {stars}, {score} puntos. Abrir detalles","lb.top":"top {n}","lb.winners":"Mejores ganadores","sb.dropped":"Descartados","sb.kept":"Conservados","sb.left":"Por revisar","share.imgSub":"Valorados a mano en mi propio hardware · {date}","share.madeWith":"Hecho con LLM Deckbuilder","share.pts":"pts","share.rankLine":"{status} · n.º {place} de {n} · {score} puntos","share.titleBoard":"Mi clasificación de LLM","share.titleCard":"Mi elección","share.titleDeck":"Mi baraja de LLM"},"fr":{"brand.tagline":"Notez vos LLM comme des cartes à collectionner. Gardez vos meilleurs, faites le tri du reste.","card.local":"local","cat.chat":"Discussion","cat.coder":"Code","cat.creative":"Créatif","cat.general":"Général","cat.reasoning":"Raisonnement","filter.unseen":"Non examinés","lb.emptyLosers":"Écartez un modèle et il apparaîtra ici.","lb.emptyWinners":"Gardez un modèle et il apparaîtra ici.","lb.filtered":"Filtré par votre recherche.","lb.losers":"Plus grands perdants","lb.note":"Score : 50 pour un modèle gardé, plus 10 par étoile. Les modèles non examinés ne sont pas classés.","lb.row":"Place {place} : {name}, {stars}, {score} points. Ouvrir les détails","lb.top":"top {n}","lb.winners":"Meilleurs gagnants","sb.dropped":"Écartés","sb.kept":"Gardés","sb.left":"À examiner","share.imgSub":"Notés à la main sur mon propre matériel · {date}","share.madeWith":"Créé avec LLM Deckbuilder","share.pts":"pts","share.rankLine":"{status} · n° {place} sur {n} · {score} points","share.titleBoard":"Mon classement de LLM","share.titleCard":"Mon choix","share.titleDeck":"Mon deck de LLM"},"de":{"brand.tagline":"Bewerte deine LLMs wie Sammelkarten. Behalte deine besten, räum den Rest weg.","card.local":"lokal","cat.chat":"Chat","cat.coder":"Code","cat.creative":"Kreativ","cat.general":"Allgemein","cat.reasoning":"Logik","filter.unseen":"Neu","lb.emptyLosers":"Sortiere ein Modell aus, dann erscheint es hier.","lb.emptyWinners":"Behalte ein Modell, dann erscheint es hier.","lb.filtered":"Nach deiner Suche gefiltert.","lb.losers":"Größte Verlierer","lb.note":"Punkte: 50 fürs Behalten, plus 10 pro Stern. Nicht bewertete Modelle erscheinen nicht.","lb.row":"Platz {place}: {name}, {stars}, {score} Punkte. Details öffnen","lb.top":"Top {n}","lb.winners":"Größte Gewinner","sb.dropped":"Aussortiert","sb.kept":"Behalten","sb.left":"Offen","share.imgSub":"Von Hand bewertet auf meiner eigenen Hardware · {date}","share.madeWith":"Erstellt mit LLM Deckbuilder","share.pts":"Pkt.","share.rankLine":"{status} · Platz {place} von {n} · {score} Punkte","share.titleBoard":"Meine LLM-Bestenliste","share.titleCard":"Meine Wahl","share.titleDeck":"Mein LLM-Deck"},"pt-BR":{"brand.tagline":"Avalie seus LLMs como cartas colecionáveis. Fique com os melhores e limpe o resto.","card.local":"local","cat.chat":"Chat","cat.coder":"Código","cat.creative":"Criativo","cat.general":"Geral","cat.reasoning":"Raciocínio","filter.unseen":"Não vistos","lb.emptyLosers":"Descarte um modelo e ele aparecerá aqui.","lb.emptyWinners":"Mantenha um modelo e ele aparecerá aqui.","lb.filtered":"Filtrado pela sua busca.","lb.losers":"Maiores perdedores","lb.note":"Pontuação: 50 por manter, mais 10 por estrela. Modelos não revisados não entram no ranking.","lb.row":"Posição {place}: {name}, {stars}, {score} pontos. Abrir detalhes","lb.top":"top {n}","lb.winners":"Maiores vencedores","sb.dropped":"Descartados","sb.kept":"Mantidos","sb.left":"A revisar","share.imgSub":"Avaliados à mão no meu próprio hardware · {date}","share.madeWith":"Feito com LLM Deckbuilder","share.pts":"pts","share.rankLine":"{status} · nº {place} de {n} · {score} pontos","share.titleBoard":"Meu ranking de LLMs","share.titleCard":"Minha escolha","share.titleDeck":"Meu baralho de LLMs"},"ja":{"brand.tagline":"LLM をトレカのように評価しよう。ベストを残して、残りは片付けよう。","card.local":"ローカル","cat.chat":"チャット","cat.coder":"コード","cat.creative":"クリエイティブ","cat.general":"汎用","cat.reasoning":"推論","filter.unseen":"未評価","lb.emptyLosers":"モデルをドロップするとここに表示されます。","lb.emptyWinners":"モデルをキープするとここに表示されます。","lb.filtered":"検索で絞り込み中。","lb.losers":"ワースト","lb.note":"スコア：キープで 50、星 1 つごとに 10。未評価のモデルはランク外です。","lb.row":"{place} 位：{name}、{stars}、{score} 点。詳細を開く","lb.top":"上位 {n}","lb.winners":"ベスト","sb.dropped":"ドロップ","sb.kept":"キープ","sb.left":"未評価","share.imgSub":"自分のハードウェアで手作業で評価 · {date}","share.madeWith":"LLM Deckbuilder で作成","share.pts":"点","share.rankLine":"{status} · {n} 件中 {place} 位 · {score} 点","share.titleBoard":"私の LLM ランキング","share.titleCard":"私のイチオシ","share.titleDeck":"私の LLM デッキ"},"zh-CN":{"brand.tagline":"像集换卡牌一样给你的 LLM 打分。留下最好的，清掉其余的。","card.local":"本地","cat.chat":"聊天","cat.coder":"编程","cat.creative":"创意","cat.general":"通用","cat.reasoning":"推理","filter.unseen":"未评估","lb.emptyLosers":"淘汰一个模型后会显示在这里。","lb.emptyWinners":"保留一个模型后会显示在这里。","lb.filtered":"已按搜索筛选。","lb.losers":"最大输家","lb.note":"得分：保留得 50 分，每颗星加 10 分。未评估的模型不参与排名。","lb.row":"第 {place} 名：{name}，{stars}，{score} 分。打开详情","lb.top":"前 {n}","lb.winners":"最佳赢家","sb.dropped":"淘汰","sb.kept":"保留","sb.left":"待评估","share.imgSub":"在我自己的硬件上亲手评分 · {date}","share.madeWith":"由 LLM Deckbuilder 制作","share.pts":"分","share.rankLine":"{status} · 第 {place} 名（共 {n} 个）· {score} 分","share.titleBoard":"我的 LLM 排行榜","share.titleCard":"我的推荐","share.titleDeck":"我的 LLM 卡组"}};
+const STRINGS = {"en":{"badge.dropped":"✕ DROPPED","badge.kept":"✓ KEPT","badge.new":"⏳ NEW","brand.tagline":"Rate your LLMs like trading cards. Keep your best, clear out the rest.","card.local":"local","cat.chat":"Chat","cat.coder":"Coder","cat.creative":"Creative","cat.general":"General","cat.reasoning":"Reasoning","filter.unseen":"New","lb.emptyLosers":"Drop a model and it will show up here.","lb.emptyWinners":"Keep a model and it will show up here.","lb.filtered":"Filtered by your search.","lb.losers":"Biggest losers","lb.note":"Score: 50 for a keep, plus 10 per star. Unreviewed models aren't ranked.","lb.row":"Place {place}: {name}, {stars}, {score} points. Open details","lb.top":"top {n}","lb.winners":"Best winners","rec.ev.added":"Added","rec.ev.cleared":"Back to new","rec.ev.deleted":"Deleted","rec.ev.dropped":"Dropped","rec.ev.imported":"Added by Import","rec.ev.kept":"Kept","rec.ev.ratedFirst":"Rated {to}","rec.flips":"Changes of mind: {n}","sb.dropped":"Dropped","sb.kept":"Kept","sb.left":"New","share.imgSub":"Rated by hand on my own hardware · {date}","share.madeWith":"Made with LLM Deckbuilder","share.pts":"pts","share.rankLine":"{status} · #{place} of {n} · {score} points","share.titleBoard":"My LLM rankings","share.titleCard":"My pick","share.titleDeck":"My LLM deck","share.titleStats":"My LLM stats","share.titleTrends":"My LLM trends","stats.added":"Added","stats.byMaker":"By maker","stats.cards":"Cards","stats.dropped":"Dropped","stats.flips":"Changes of mind","stats.kept":"Kept","stats.keptOf":"{k} of {n} kept","stats.makers":"Makers","stats.mind":"Changed your mind most","stats.mindNone":"You haven't changed your mind on a card yet. Keep one you dropped, or drop one you kept, and it shows up here.","stats.other":"Other","stats.recent":"Recent activity","stats.recentNone":"Nothing yet.","stats.time":"Over time","stats.top":"Most kept: {name}, {k} of {n}","stats.unseen":"New","trends.falling":"Falling","trends.none":"Trends show up once your deck has some history.","trends.quiet":"Nothing has moved since {date}.","trends.rising":"Rising","trends.s.backKept":"{name} made your board at #{to} when you kept it on {date}.","trends.s.backRated":"{name} made your board at #{to} after you re-rated it {a} → {b} on {date}.","trends.s.downPassed":"{name} slipped from #{from} to #{to} as newer favourites moved ahead.","trends.s.downRated":"{name} fell from #{from} to #{to} after you re-rated it {a} → {b} on {date}.","trends.s.dropped":"You dropped {name} on {date}.","trends.s.droppedFrom":"You dropped {name} on {date}. It was #{from}.","trends.s.held":"{name} held #1 for all 30 days.","trends.s.maker":"{name} is your maker of the month, with {n} kept.","trends.s.mind":"You changed your mind on {name} {n} times.","trends.s.new":"{name} is new this month and went straight in at #{to}.","trends.s.upKept":"{name} climbed from #{from} to #{to} after you kept it on {date}.","trends.s.upPassed":"{name} climbed from #{from} to #{to} as the cards above it fell away.","trends.s.upRated":"{name} climbed from #{from} to #{to} after you re-rated it {a} → {b} on {date}.","trends.window":"Last 30 days","view.board":"Ranks","view.deck":"Deck","view.stats":"Stats","view.trends":"Trends"},"es":{"badge.dropped":"✕ DESCARTADO","badge.kept":"✓ CONSERVADO","badge.new":"⏳ NUEVO","brand.tagline":"Valora tus LLM como cartas coleccionables. Quédate con tus mejores y despeja el resto.","card.local":"local","cat.chat":"Chat","cat.coder":"Código","cat.creative":"Creativo","cat.general":"General","cat.reasoning":"Razonamiento","filter.unseen":"Nuevos","lb.emptyLosers":"Descarta un modelo y aparecerá aquí.","lb.emptyWinners":"Conserva un modelo y aparecerá aquí.","lb.filtered":"Filtrado por tu búsqueda.","lb.losers":"Mayores perdedores","lb.note":"Puntuación: 50 por conservar, más 10 por estrella. Los modelos sin revisar no se clasifican.","lb.row":"Puesto {place}: {name}, {stars}, {score} puntos. Abrir detalles","lb.top":"top {n}","lb.winners":"Mejores ganadores","rec.ev.added":"Añadida","rec.ev.cleared":"De vuelta a nuevo","rec.ev.deleted":"Eliminada","rec.ev.dropped":"Descartada","rec.ev.imported":"Añadida al importar","rec.ev.kept":"Conservada","rec.ev.ratedFirst":"Valorada {to}","rec.flips":"Cambios de opinión: {n}","sb.dropped":"Descartados","sb.kept":"Conservados","sb.left":"Nuevos","share.imgSub":"Valorados a mano en mi propio hardware · {date}","share.madeWith":"Hecho con LLM Deckbuilder","share.pts":"pts","share.rankLine":"{status} · n.º {place} de {n} · {score} puntos","share.titleBoard":"Mi clasificación de LLM","share.titleCard":"Mi elección","share.titleDeck":"Mi baraja de LLM","share.titleStats":"Mis estadísticas de LLM","share.titleTrends":"Mis tendencias de LLM","stats.added":"Añadidas","stats.byMaker":"Por creador","stats.cards":"Cartas","stats.dropped":"Descartadas","stats.flips":"Cambios de opinión","stats.kept":"Conservadas","stats.keptOf":"{k} de {n} conservadas","stats.makers":"Creadores","stats.mind":"Donde más cambiaste de opinión","stats.mindNone":"Aún no has cambiado de opinión con ninguna carta. Conserva una que descartaste, o descarta una que conservaste, y aparecerá aquí.","stats.other":"Otros","stats.recent":"Actividad reciente","stats.recentNone":"Nada todavía.","stats.time":"A lo largo del tiempo","stats.top":"Más conservado: {name}, {k} de {n}","stats.unseen":"Nuevas","trends.falling":"Bajando","trends.none":"Las tendencias aparecen cuando tu mazo tiene algo de historial.","trends.quiet":"Nada ha cambiado desde el {date}.","trends.rising":"Subiendo","trends.s.backKept":"{name} entró en tu clasificación en el #{to} al conservarlo el {date}.","trends.s.backRated":"{name} entró en tu clasificación en el #{to} tras revalorarlo {a} → {b} el {date}.","trends.s.downPassed":"{name} bajó del #{from} al #{to} porque favoritos más nuevos lo adelantaron.","trends.s.downRated":"{name} cayó del #{from} al #{to} tras revalorarlo {a} → {b} el {date}.","trends.s.dropped":"Descartaste {name} el {date}.","trends.s.droppedFrom":"Descartaste {name} el {date}. Era el #{from}.","trends.s.held":"{name} fue tu n.º 1 los 30 días.","trends.s.maker":"{name} es tu fabricante del mes, con {n} conservados.","trends.s.mind":"Cambiaste de opinión sobre {name} {n} veces.","trends.s.new":"{name} es nuevo este mes y entró directo en el #{to}.","trends.s.upKept":"{name} subió del #{from} al #{to} tras conservarlo el {date}.","trends.s.upPassed":"{name} subió del #{from} al #{to} porque las cartas de arriba cayeron.","trends.s.upRated":"{name} subió del #{from} al #{to} tras revalorarlo {a} → {b} el {date}.","trends.window":"Últimos 30 días","view.board":"Clasificación","view.deck":"Baraja","view.stats":"Estadísticas","view.trends":"Tendencias"},"fr":{"badge.dropped":"✕ ÉCARTÉ","badge.kept":"✓ GARDÉ","badge.new":"⏳ NOUVEAU","brand.tagline":"Notez vos LLM comme des cartes à collectionner. Gardez vos meilleurs, faites le tri du reste.","card.local":"local","cat.chat":"Discussion","cat.coder":"Code","cat.creative":"Créatif","cat.general":"Général","cat.reasoning":"Raisonnement","filter.unseen":"Nouveaux","lb.emptyLosers":"Écartez un modèle et il apparaîtra ici.","lb.emptyWinners":"Gardez un modèle et il apparaîtra ici.","lb.filtered":"Filtré par votre recherche.","lb.losers":"Plus grands perdants","lb.note":"Score : 50 pour un modèle gardé, plus 10 par étoile. Les modèles non examinés ne sont pas classés.","lb.row":"Place {place} : {name}, {stars}, {score} points. Ouvrir les détails","lb.top":"top {n}","lb.winners":"Meilleurs gagnants","rec.ev.added":"Ajoutée","rec.ev.cleared":"Redevenue nouvelle","rec.ev.deleted":"Supprimée","rec.ev.dropped":"Écartée","rec.ev.imported":"Ajoutée par l'import","rec.ev.kept":"Gardée","rec.ev.ratedFirst":"Notée {to}","rec.flips":"Changements d'avis : {n}","sb.dropped":"Écartés","sb.kept":"Gardés","sb.left":"Nouveaux","share.imgSub":"Notés à la main sur mon propre matériel · {date}","share.madeWith":"Créé avec LLM Deckbuilder","share.pts":"pts","share.rankLine":"{status} · n° {place} sur {n} · {score} points","share.titleBoard":"Mon classement de LLM","share.titleCard":"Mon choix","share.titleDeck":"Mon deck de LLM","share.titleStats":"Mes statistiques de LLM","share.titleTrends":"Mes tendances LLM","stats.added":"Ajoutées","stats.byMaker":"Par créateur","stats.cards":"Cartes","stats.dropped":"Écartées","stats.flips":"Changements d'avis","stats.kept":"Gardées","stats.keptOf":"{k} sur {n} gardées","stats.makers":"Créateurs","stats.mind":"Tes plus grands changements d'avis","stats.mindNone":"Tu n'as encore changé d'avis sur aucune carte. Garde une carte écartée, ou écarte une carte gardée, et elle apparaîtra ici.","stats.other":"Autres","stats.recent":"Activité récente","stats.recentNone":"Rien pour l'instant.","stats.time":"Au fil du temps","stats.top":"Le plus gardé : {name}, {k} sur {n}","stats.unseen":"Nouvelles","trends.falling":"En baisse","trends.none":"Les tendances apparaissent quand votre deck a un peu d'historique.","trends.quiet":"Rien n'a bougé depuis le {date}.","trends.rising":"En hausse","trends.s.backKept":"{name} entre au classement n° {to}, gardé le {date}.","trends.s.backRated":"{name} entre au classement n° {to} après votre réévaluation {a} → {b} le {date}.","trends.s.downPassed":"{name} glisse du n° {from} au n° {to}, dépassé par de nouveaux favoris.","trends.s.downRated":"{name} recule du n° {from} au n° {to} après votre réévaluation {a} → {b} le {date}.","trends.s.dropped":"Vous avez écarté {name} le {date}.","trends.s.droppedFrom":"Vous avez écarté {name} le {date}. Il était n° {from}.","trends.s.held":"{name} est resté n° 1 pendant les 30 jours.","trends.s.maker":"{name} est votre fabricant du mois, avec {n} gardés.","trends.s.mind":"Vous avez changé d'avis sur {name} {n} fois.","trends.s.new":"{name} est nouveau ce mois-ci et entre directement n° {to}.","trends.s.upKept":"{name} passe du n° {from} au n° {to} après l'avoir gardé le {date}.","trends.s.upPassed":"{name} passe du n° {from} au n° {to} car les cartes au-dessus ont reculé.","trends.s.upRated":"{name} passe du n° {from} au n° {to} après votre réévaluation {a} → {b} le {date}.","trends.window":"30 derniers jours","view.board":"Classement","view.deck":"Paquet","view.stats":"Statistiques","view.trends":"Tendances"},"de":{"badge.dropped":"✕ AUSSORTIERT","badge.kept":"✓ BEHALTEN","badge.new":"⏳ NEU","brand.tagline":"Bewerte deine LLMs wie Sammelkarten. Behalte deine besten, räum den Rest weg.","card.local":"lokal","cat.chat":"Chat","cat.coder":"Code","cat.creative":"Kreativ","cat.general":"Allgemein","cat.reasoning":"Logik","filter.unseen":"Neu","lb.emptyLosers":"Sortiere ein Modell aus, dann erscheint es hier.","lb.emptyWinners":"Behalte ein Modell, dann erscheint es hier.","lb.filtered":"Nach deiner Suche gefiltert.","lb.losers":"Größte Verlierer","lb.note":"Punkte: 50 fürs Behalten, plus 10 pro Stern. Nicht bewertete Modelle erscheinen nicht.","lb.row":"Platz {place}: {name}, {stars}, {score} Punkte. Details öffnen","lb.top":"Top {n}","lb.winners":"Größte Gewinner","rec.ev.added":"Hinzugefügt","rec.ev.cleared":"Wieder neu","rec.ev.deleted":"Gelöscht","rec.ev.dropped":"Aussortiert","rec.ev.imported":"Per Import hinzugefügt","rec.ev.kept":"Behalten","rec.ev.ratedFirst":"Bewertet {to}","rec.flips":"Meinungswechsel: {n}","sb.dropped":"Aussortiert","sb.kept":"Behalten","sb.left":"Neu","share.imgSub":"Von Hand bewertet auf meiner eigenen Hardware · {date}","share.madeWith":"Erstellt mit LLM Deckbuilder","share.pts":"Pkt.","share.rankLine":"{status} · Platz {place} von {n} · {score} Punkte","share.titleBoard":"Meine LLM-Bestenliste","share.titleCard":"Meine Wahl","share.titleDeck":"Mein LLM-Deck","share.titleStats":"Meine LLM-Statistik","share.titleTrends":"Meine LLM-Trends","stats.added":"Hinzugefügt","stats.byMaker":"Nach Hersteller","stats.cards":"Karten","stats.dropped":"Aussortiert","stats.flips":"Meinungswechsel","stats.kept":"Behalten","stats.keptOf":"{k} von {n} behalten","stats.makers":"Hersteller","stats.mind":"Am häufigsten umentschieden","stats.mindNone":"Du hast dich bei noch keiner Karte umentschieden. Behalte eine aussortierte oder sortiere eine behaltene aus, dann erscheint sie hier.","stats.other":"Andere","stats.recent":"Letzte Aktivität","stats.recentNone":"Noch nichts.","stats.time":"Im Lauf der Zeit","stats.top":"Am meisten behalten: {name}, {k} von {n}","stats.unseen":"Neu","trends.falling":"Im Abwind","trends.none":"Trends erscheinen, sobald dein Deck etwas Verlauf hat.","trends.quiet":"Seit dem {date} hat sich nichts bewegt.","trends.rising":"Im Aufwind","trends.s.backKept":"{name} ist jetzt auf #{to}, behalten am {date}.","trends.s.backRated":"{name} ist jetzt auf #{to}, nachdem du es am {date} neu bewertet hast ({a} → {b}).","trends.s.downPassed":"{name} rutschte von #{from} auf #{to}, weil neuere Favoriten vorbeizogen.","trends.s.downRated":"{name} fiel von #{from} auf #{to}, nachdem du es am {date} neu bewertet hast ({a} → {b}).","trends.s.dropped":"Du hast {name} am {date} aussortiert.","trends.s.droppedFrom":"Du hast {name} am {date} aussortiert. Es war #{from}.","trends.s.held":"{name} war alle 30 Tage deine Nr. 1.","trends.s.maker":"{name} ist dein Hersteller des Monats, mit {n} behaltenen Modellen.","trends.s.mind":"Du hast dich bei {name} {n}-mal umentschieden.","trends.s.new":"{name} ist diesen Monat neu und stieg direkt auf #{to} ein.","trends.s.upKept":"{name} stieg von #{from} auf #{to}, nachdem du es am {date} behalten hast.","trends.s.upPassed":"{name} stieg von #{from} auf #{to}, weil Karten darüber zurückfielen.","trends.s.upRated":"{name} stieg von #{from} auf #{to}, nachdem du es am {date} neu bewertet hast ({a} → {b}).","trends.window":"Letzte 30 Tage","view.board":"Bestenliste","view.deck":"Stapel","view.stats":"Statistik","view.trends":"Trends"},"pt-BR":{"badge.dropped":"✕ DESCARTADO","badge.kept":"✓ MANTIDO","badge.new":"⏳ NOVO","brand.tagline":"Avalie seus LLMs como cartas colecionáveis. Fique com os melhores e limpe o resto.","card.local":"local","cat.chat":"Chat","cat.coder":"Código","cat.creative":"Criativo","cat.general":"Geral","cat.reasoning":"Raciocínio","filter.unseen":"Novos","lb.emptyLosers":"Descarte um modelo e ele aparecerá aqui.","lb.emptyWinners":"Mantenha um modelo e ele aparecerá aqui.","lb.filtered":"Filtrado pela sua busca.","lb.losers":"Maiores perdedores","lb.note":"Pontuação: 50 por manter, mais 10 por estrela. Modelos não revisados não entram no ranking.","lb.row":"Posição {place}: {name}, {stars}, {score} pontos. Abrir detalhes","lb.top":"top {n}","lb.winners":"Maiores vencedores","rec.ev.added":"Adicionada","rec.ev.cleared":"De volta a nova","rec.ev.deleted":"Excluída","rec.ev.dropped":"Descartada","rec.ev.imported":"Adicionada pelo Importar","rec.ev.kept":"Mantida","rec.ev.ratedFirst":"Avaliada {to}","rec.flips":"Mudanças de ideia: {n}","sb.dropped":"Descartados","sb.kept":"Mantidos","sb.left":"Novos","share.imgSub":"Avaliados à mão no meu próprio hardware · {date}","share.madeWith":"Feito com LLM Deckbuilder","share.pts":"pts","share.rankLine":"{status} · nº {place} de {n} · {score} pontos","share.titleBoard":"Meu ranking de LLMs","share.titleCard":"Minha escolha","share.titleDeck":"Meu baralho de LLMs","share.titleStats":"Minhas estatísticas de LLMs","share.titleTrends":"Minhas tendências de LLMs","stats.added":"Adicionadas","stats.byMaker":"Por criador","stats.cards":"Cartas","stats.dropped":"Descartadas","stats.flips":"Mudanças de ideia","stats.kept":"Mantidas","stats.keptOf":"{k} de {n} mantidas","stats.makers":"Criadores","stats.mind":"Onde você mais mudou de ideia","stats.mindNone":"Você ainda não mudou de ideia sobre nenhuma carta. Mantenha uma que descartou, ou descarte uma que manteve, e ela aparece aqui.","stats.other":"Outros","stats.recent":"Atividade recente","stats.recentNone":"Nada ainda.","stats.time":"Ao longo do tempo","stats.top":"Mais mantido: {name}, {k} de {n}","stats.unseen":"Novas","trends.falling":"Em baixa","trends.none":"As tendências aparecem quando seu deck tiver algum histórico.","trends.quiet":"Nada mudou desde {date}.","trends.rising":"Em alta","trends.s.backKept":"{name} entrou na sua classificação no #{to} ao ser mantido em {date}.","trends.s.backRated":"{name} entrou na sua classificação no #{to} depois que você o reavaliou {a} → {b} em {date}.","trends.s.downPassed":"{name} escorregou do #{from} para o #{to} porque favoritos mais novos passaram à frente.","trends.s.downRated":"{name} caiu do #{from} para o #{to} depois que você o reavaliou {a} → {b} em {date}.","trends.s.dropped":"Você descartou {name} em {date}.","trends.s.droppedFrom":"Você descartou {name} em {date}. Era o #{from}.","trends.s.held":"{name} foi seu nº 1 durante os 30 dias.","trends.s.maker":"{name} é o fabricante do mês, com {n} mantidos.","trends.s.mind":"Você mudou de ideia sobre {name} {n} vezes.","trends.s.new":"{name} é novo neste mês e entrou direto no #{to}.","trends.s.upKept":"{name} subiu do #{from} para o #{to} depois que você o manteve em {date}.","trends.s.upPassed":"{name} subiu do #{from} para o #{to} porque os cartões acima caíram.","trends.s.upRated":"{name} subiu do #{from} para o #{to} depois que você o reavaliou {a} → {b} em {date}.","trends.window":"Últimos 30 dias","view.board":"Ranking","view.deck":"Baralho","view.stats":"Estatísticas","view.trends":"Tendências"},"ja":{"badge.dropped":"✕ ドロップ","badge.kept":"✓ キープ","badge.new":"⏳ 新規","brand.tagline":"LLM をトレカのように評価しよう。ベストを残して、残りは片付けよう。","card.local":"ローカル","cat.chat":"チャット","cat.coder":"コード","cat.creative":"クリエイティブ","cat.general":"汎用","cat.reasoning":"推論","filter.unseen":"新規","lb.emptyLosers":"モデルをドロップするとここに表示されます。","lb.emptyWinners":"モデルをキープするとここに表示されます。","lb.filtered":"検索で絞り込み中。","lb.losers":"ワースト","lb.note":"スコア：キープで 50、星 1 つごとに 10。未評価のモデルはランク外です。","lb.row":"{place} 位：{name}、{stars}、{score} 点。詳細を開く","lb.top":"上位 {n}","lb.winners":"ベスト","rec.ev.added":"追加","rec.ev.cleared":"新規に戻した","rec.ev.deleted":"削除","rec.ev.dropped":"ドロップ","rec.ev.imported":"インポートで追加","rec.ev.kept":"キープ","rec.ev.ratedFirst":"評価 {to}","rec.flips":"考えを変えた回数：{n}","sb.dropped":"ドロップ","sb.kept":"キープ","sb.left":"新規","share.imgSub":"自分のハードウェアで手作業で評価 · {date}","share.madeWith":"LLM Deckbuilder で作成","share.pts":"点","share.rankLine":"{status} · {n} 件中 {place} 位 · {score} 点","share.titleBoard":"私の LLM ランキング","share.titleCard":"私のイチオシ","share.titleDeck":"私の LLM デッキ","share.titleStats":"私の LLM 統計","share.titleTrends":"私の LLM トレンド","stats.added":"追加","stats.byMaker":"開発元別","stats.cards":"カード","stats.dropped":"ドロップ","stats.flips":"考えを変えた回数","stats.kept":"キープ","stats.keptOf":"{n} 枚中 {k} 枚をキープ","stats.makers":"開発元","stats.mind":"考えを変えたカード","stats.mindNone":"まだ考えを変えたカードはありません。ドロップしたカードをキープするか、キープしたカードをドロップすると、ここに表示されます。","stats.other":"その他","stats.recent":"最近のアクティビティ","stats.recentNone":"まだありません。","stats.time":"推移","stats.top":"最もキープ：{name}（{n} 枚中 {k} 枚）","stats.unseen":"新規","trends.falling":"下降","trends.none":"デッキに履歴がたまるとトレンドが表示されます。","trends.quiet":"{date} から変化はありません。","trends.rising":"上昇","trends.s.backKept":"{name} は {date} にキープしてランキング {to} 位に入りました。","trends.s.backRated":"{name} は {date} に {a} → {b} と再評価してランキング {to} 位に入りました。","trends.s.downPassed":"新しいお気に入りに抜かれ、{name} は {from} 位から {to} 位に下がりました。","trends.s.downRated":"{name} は {date} に {a} → {b} と再評価して {from} 位から {to} 位に下がりました。","trends.s.dropped":"{date} に {name} をドロップしました。","trends.s.droppedFrom":"{date} に {name} をドロップしました。以前は {from} 位でした。","trends.s.held":"{name} は 30 日間ずっと 1 位でした。","trends.s.maker":"今月のメーカーは {name}。{n} 件キープしました。","trends.s.mind":"{name} について {n} 回考えを変えました。","trends.s.new":"{name} は今月の新顔で、いきなり {to} 位に入りました。","trends.s.upKept":"{name} は {date} にキープして {from} 位から {to} 位に上がりました。","trends.s.upPassed":"上のカードが下がり、{name} は {from} 位から {to} 位に上がりました。","trends.s.upRated":"{name} は {date} に {a} → {b} と再評価して {from} 位から {to} 位に上がりました。","trends.window":"過去 30 日","view.board":"ランキング","view.deck":"デッキ","view.stats":"統計","view.trends":"トレンド"},"zh-CN":{"badge.dropped":"✕ 淘汰","badge.kept":"✓ 保留","badge.new":"⏳ 新","brand.tagline":"像集换卡牌一样给你的 LLM 打分。留下最好的，清掉其余的。","card.local":"本地","cat.chat":"聊天","cat.coder":"编程","cat.creative":"创意","cat.general":"通用","cat.reasoning":"推理","filter.unseen":"新","lb.emptyLosers":"淘汰一个模型后会显示在这里。","lb.emptyWinners":"保留一个模型后会显示在这里。","lb.filtered":"已按搜索筛选。","lb.losers":"最大输家","lb.note":"得分：保留得 50 分，每颗星加 10 分。未评估的模型不参与排名。","lb.row":"第 {place} 名：{name}，{stars}，{score} 分。打开详情","lb.top":"前 {n}","lb.winners":"最佳赢家","rec.ev.added":"已添加","rec.ev.cleared":"改回新","rec.ev.deleted":"已删除","rec.ev.dropped":"淘汰","rec.ev.imported":"通过导入添加","rec.ev.kept":"保留","rec.ev.ratedFirst":"评分 {to}","rec.flips":"改变主意次数：{n}","sb.dropped":"淘汰","sb.kept":"保留","sb.left":"新","share.imgSub":"在我自己的硬件上亲手评分 · {date}","share.madeWith":"由 LLM Deckbuilder 制作","share.pts":"分","share.rankLine":"{status} · 第 {place} 名（共 {n} 个）· {score} 分","share.titleBoard":"我的 LLM 排行榜","share.titleCard":"我的推荐","share.titleDeck":"我的 LLM 卡组","share.titleStats":"我的 LLM 统计","share.titleTrends":"我的 LLM 趋势","stats.added":"添加","stats.byMaker":"按厂商","stats.cards":"卡片","stats.dropped":"淘汰","stats.flips":"改变主意","stats.kept":"保留","stats.keptOf":"{n} 张中保留 {k} 张","stats.makers":"厂商","stats.mind":"最常改变主意","stats.mindNone":"你还没有对任何卡片改变过主意。保留一张淘汰过的卡片，或淘汰一张保留过的卡片，它就会出现在这里。","stats.other":"其他","stats.recent":"最近动态","stats.recentNone":"暂无内容。","stats.time":"随时间变化","stats.top":"保留最多：{name}，{n} 张中保留 {k} 张","stats.unseen":"新","trends.falling":"下降","trends.none":"卡组有了一些历史记录后就会显示趋势。","trends.quiet":"自 {date} 以来没有变化。","trends.rising":"上升","trends.s.backKept":"你在 {date} 保留了 {name}，它进入排行榜第 {to} 名。","trends.s.backRated":"你在 {date} 把 {name} 重新评为 {a} → {b}，它进入排行榜第 {to} 名。","trends.s.downPassed":"更新的心头好超过了 {name}，它从第 {from} 名降到第 {to} 名。","trends.s.downRated":"你在 {date} 把 {name} 重新评为 {a} → {b}，它从第 {from} 名降到第 {to} 名。","trends.s.dropped":"你在 {date} 淘汰了 {name}。","trends.s.droppedFrom":"你在 {date} 淘汰了 {name}，它之前是第 {from} 名。","trends.s.held":"{name} 30 天来一直是第 1 名。","trends.s.maker":"{name} 是本月厂商，保留了 {n} 个。","trends.s.mind":"你对 {name} 改变了 {n} 次主意。","trends.s.new":"{name} 是本月新加入的，直接排到第 {to} 名。","trends.s.upKept":"你在 {date} 保留了 {name}，它从第 {from} 名升到第 {to} 名。","trends.s.upPassed":"前面的卡片下滑，{name} 从第 {from} 名升到第 {to} 名。","trends.s.upRated":"你在 {date} 把 {name} 重新评为 {a} → {b}，它从第 {from} 名升到第 {to} 名。","trends.window":"最近 30 天","view.board":"排行榜","view.deck":"牌组","view.stats":"统计","view.trends":"趋势"}};
 // ── LLM Deckbuilder card ──
-// Draws your Ranks board, a deck or one card from the integration's "Top
+// Draws your Ranks board, a deck, one card or your Stats from the integration's "Top
 // model" sensor, the same images as the app's Share dialog. It redraws when
 // the deck changes (the sensor's revision), the theme flips or the language
 // changes. Bundled by scripts/build_card.py with the app's share-draw.js and
@@ -661,12 +1141,19 @@ const STRINGS = {"en":{"brand.tagline":"Rate your LLMs like trading cards. Keep 
 
 const BASE = '/llm_deckbuilder_static/assets/';
 const LANGS = Object.keys(STRINGS);
-const MODES = ['board', 'deck', 'card'];
-const SIZE_NAMES = ['phone', 'square', 'desktop'];
+const MODES = ['board', 'deck', 'card', 'stats', 'trends'];
+const SIZE_NAMES = ['auto', 'phone', 'square', 'desktop'];
+// size: auto draws for the card's own width, with body text at TEXT_PX (or
+// the browser's text size, if that's larger, up to TEXT_MAX)
+const TEXT_PX = 14, TEXT_MAX = 16, DRAWN_TEXT = 24; // DRAWN_TEXT: body text in the drawing, in its own pixels
+const THEMES = ['auto', 'dark', 'light', 'clear'];
 const DEFAULTS = {
   mode: 'board', size: 'square', theme: 'auto', brand: 'small', top: 5, losers: false,
-  meta: true, notes: false, stats: true, title: '', picks: [], card: '', open_app: true,
+  meta: true, notes: false, stats: true, title: '', subtitle: '', picks: [], card: '', open_app: true, tabs: false, branding: true, insights: 3,
 };
+// Tab labels: the app's own view names
+const SITE = 'https://harbinger-industries.net';
+const TAB_LABEL = { board: 'view.board', deck: 'view.deck', card: 'share.titleCard', stats: 'view.stats', trends: 'view.trends' };
 
 // ── Fonts: the app's own, added to the page once ──
 // Same Latin subset as the app's fonts.css: other scripts fall back to
@@ -707,6 +1194,57 @@ function translator(lang) {
   };
 }
 
+// ── The clear theme: the dashboard's own colours ──
+// No background of its own, so the card's (or the theme's) shows through.
+// Text, dim text and lines come from Home Assistant's theme variables; rows
+// and tiles are the text colour, faint. Places 1-3, kept, dropped and the
+// card art keep their colours.
+let probe = null;
+function rgba(css) { // any CSS colour to [r, g, b, a 0-1], or null
+  if (!css) return null;
+  probe = probe || document.createElement('canvas').getContext('2d', { willReadFrequently: true });
+  probe.clearRect(0, 0, 1, 1);
+  probe.fillStyle = '#010203'; probe.fillStyle = css; // an invalid colour leaves the marker
+  if (probe.fillStyle === '#010203' && css.replace(/\s/g, '') !== '#010203') return null;
+  probe.fillRect(0, 0, 1, 1);
+  const d = probe.getImageData(0, 0, 1, 1).data;
+  return [d[0], d[1], d[2], d[3] / 255];
+}
+const hex = c => '#' + c.slice(0, 3).map(v => Math.round(v).toString(16).padStart(2, '0')).join('');
+const alpha = (c, a) => `rgba(${c[0]},${c[1]},${c[2]},${a})`;
+const mix = (a, b, t) => a.slice(0, 3).map((v, i) => v + (b[i] - v) * t);
+function luminance(c) {
+  const [r, g, b] = c.slice(0, 3).map(v => { v /= 255; return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; });
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+}
+const contrast = (a, b) => { const [x, y] = [luminance(a), luminance(b)].sort((p, q) => q - p); return (x + 0.05) / (y + 0.05); };
+
+function clearPalette(el, dark) {
+  const css = getComputedStyle(el), v = n => css.getPropertyValue(n).trim();
+  const base = NS.ShareDraw.PALETTES[dark ? 'dark' : 'light'];
+  const text = rgba(v('--primary-text-color')) || rgba(base.text);
+  // What the text sits on: the card's background, else the page's. A
+  // see-through card shows the page, so lay it over that.
+  const page = rgba(v('--primary-background-color')) || rgba(base.bg);
+  let bg = rgba(v('--ha-card-background')) || rgba(v('--card-background-color')) || page;
+  if (bg[3] < 1) bg = [...mix(page, bg, bg[3]), 1];
+  let dim = rgba(v('--secondary-text-color')) || rgba(base.dim);
+  // Dim text must still read: move it toward the main text until it does
+  for (let t = 0.1; contrast(dim, bg) < 4.5 && t <= 1; t += 0.1) dim = mix(dim, text, t);
+  const line = rgba(v('--divider-color'));
+  const onDark = luminance(bg) < 0.4;
+  return {
+    ...base, clear: true,
+    text: hex(text), dim: hex(dim), accent: hex(text), mark: hex(text),
+    surface: alpha(text, 0.05), surface2: alpha(text, 0.09),
+    border: line ? alpha(line, Math.max(line[3], 0.12)) : alpha(text, 0.14),
+    // Rank tiles: faint on dark; solid on light, where gold and silver digits need a dark tile
+    flap: onDark ? alpha(text, 0.10) : alpha(text, 0.9), starOff: alpha(text, 0.22),
+    badge: onDark ? 'badges/made-by-harbinger-white.svg' : 'badges/made-by-harbinger-black.svg',
+    shadow: alpha([0, 0, 0], onDark ? 0.35 : 0.12),
+  };
+}
+
 // Picks and the single card may be names (easier to write) or card ids.
 function findModel(models, ref) {
   if (ref === '' || ref == null) return null;
@@ -725,14 +1263,33 @@ class LlmDeckbuilderCard extends HTMLElement {
   }
 
   setConfig(config) {
-    if (!config || !config.entity) throw new Error('Choose the LLM Deckbuilder "Top model" sensor as the entity.');
+    // No entity yet (the card picker's preview before the integration is set
+    // up): say what to choose instead of failing.
+    if (!config) throw new Error('Choose the LLM Deckbuilder "Top model" sensor as the entity.');
     if (config.mode && !MODES.includes(config.mode)) throw new Error(`mode must be one of: ${MODES.join(', ')}`);
+    if (config.theme && !THEMES.includes(config.theme)) throw new Error(`theme must be one of: ${THEMES.join(', ')}`);
     if (config.size && !SIZE_NAMES.includes(config.size)) throw new Error(`size must be one of: ${SIZE_NAMES.join(', ')}`);
     this._config = { ...DEFAULTS, ...config };
+    // Branding is a switch: branding true (the small Harbinger mark) or false.
+    // The older brand key still works (small/large on, off/ha off) when
+    // branding isn't set.
+    const b = config.brand;
+    const on = typeof config.branding === 'boolean' ? config.branding : b === undefined ? true : !(b === false || b === 'off' || b === 'ha');
+    this._config.brand = on ? 'small' : 'off';
+    this._tab = null; // tabs: the one picked here, until the card is set up again
     this._drawn = '';
     if (!this.shadowRoot.firstChild) this._build();
     if (this._hass) this._update();
   }
+
+  connectedCallback() { // the clear theme reads colours, which needs the card on the page
+    if (this._config && this._hass && this._clear()) this._update();
+  }
+
+  // Theme auto ("Follow Home Assistant") looks like a built-in card: the
+  // dashboard's colours, ha-card's own header, Lovelace padding.
+  _native() { return this._config.theme === 'auto'; }
+  _clear() { return this._config.theme === 'clear' || this._native(); }
 
   set hass(hass) {
     this._hass = hass;
@@ -746,11 +1303,31 @@ class LlmDeckbuilderCard extends HTMLElement {
         .wrap { display: block; line-height: 0; }
         a.wrap { cursor: pointer; }
         canvas { width: 100%; height: auto; display: block; }
-        .msg { padding: 16px; line-height: 1.5; color: var(--secondary-text-color); }
+        .art { position: relative; }
+        .subtitle { margin: -12px 16px 12px; color: var(--secondary-text-color); font-size: 14px; line-height: 20px; }
+        a.mark { position: absolute; border-radius: 4px; }
+        a.mark:focus-visible { outline: 2px solid var(--primary-text-color); outline-offset: 2px; }
+        .msg { display: flex; gap: 14px; align-items: center; padding: 16px; line-height: 1.5; color: var(--secondary-text-color); }
+        .msg img { width: 48px; height: 48px; flex: none; }
         .msg strong { color: var(--primary-text-color); }
+        .tabbar { display: flex; justify-content: center; padding: 12px 12px 4px; background: var(--tab-bg); }
+        ha-card.bare .tabbar { padding-top: 0; }
+        .tabs { display: inline-flex; gap: 2px; padding: 3px; border-radius: 999px; border: 1px solid var(--tab-line); background: var(--tab-track); }
+        .tabs button { font: 600 12.5px/1 var(--ha-font-family-body, var(--paper-font-body1_-_font-family, sans-serif)); letter-spacing: 0.02em;
+          min-width: 76px; padding: 7px 16px; border-radius: 999px; border: 0; background: transparent; color: var(--tab-dim); cursor: pointer; transition: background .15s, color .15s; }
+        .tabs button:hover { color: var(--tab-text); }
+        .tabs button[aria-selected="true"] { background: var(--tab-text); color: var(--tab-on); cursor: default; }
+        .tabs button:focus-visible { outline: 2px solid var(--tab-text); outline-offset: 2px; }
         .stale { position: absolute; top: 8px; right: 8px; padding: 2px 8px; border-radius: 10px; font: 500 12px/1.6 var(--paper-font-body1_-_font-family, sans-serif); background: var(--warning-color, #f59e0b); color: #000; }
       </style>
       <ha-card><div class="body" style="position:relative"></div></ha-card>`;
+    this._card = this.shadowRoot.querySelector('ha-card');
+    // Fit to the card: redraw when its width changes (in steps, so a resize doesn't redraw every pixel)
+    this._ro = new ResizeObserver(entries => {
+      const w = Math.round(entries[0].contentRect.width / 8) * 8;
+      if (w && w !== this._width) { this._width = w; if (this._config && this._config.size === 'auto' && this._hass) this._update(); }
+    });
+    this._ro.observe(this._card);
     this._body = this.shadowRoot.querySelector('.body');
   }
 
@@ -768,17 +1345,54 @@ class LlmDeckbuilderCard extends HTMLElement {
     if (st && Array.isArray(st.attributes.models) && st.state !== 'unavailable') this._last = st;
     if (!st || !Array.isArray(st.attributes.models)) {
       this._drawn = '';
-      this._body.innerHTML = `<div class="msg"><strong>LLM Deckbuilder</strong><br>${
+      this._body.innerHTML = `<div class="msg"><img src="${BASE}logo.svg" alt=""><div><strong>LLM Deckbuilder</strong><br>${
         st ? 'This entity has no scoreboard. Choose the integration’s “Top model” sensor.'
-          : `Entity not found: ${String(this._config.entity).replace(/[<>&]/g, '')}`}</div>`;
+          : !this._config.entity ? 'Add the LLM Deckbuilder integration, then choose its “Top model” sensor.'
+          : `Entity not found: ${String(this._config.entity).replace(/[<>&]/g, '')}`}</div></div>`;
       return;
     }
-    const dark = this._config.theme === 'auto' ? !!(this._hass.themes && this._hass.themes.darkMode) : this._config.theme === 'dark';
+    const th = this._config.theme, haDark = !!(this._hass.themes && this._hass.themes.darkMode);
+    const dark = th === 'auto' || th === 'clear' ? haDark : th === 'dark';
     const lang = pickLang((this._hass.locale && this._hass.locale.language) || this._hass.language);
-    const key = [st.attributes.revision, dark, lang, st.state === 'unavailable', JSON.stringify(this._config)].join('|');
+    // The clear theme follows the dashboard's colours, so they're part of what was drawn
+    if (this._clear() && !this.isConnected) return; // drawn from connectedCallback
+    const palette = this._clear() ? clearPalette(this._card, dark) : null;
+    const fit = this._fit();
+    if (this._config.size === 'auto' && !fit) return; // drawn once the card has a width
+    const key = [st.attributes.revision, this._mode(), JSON.stringify(fit), dark, lang, st.state === 'unavailable', JSON.stringify(this._config), JSON.stringify(palette), this._native() ? this._width : ''].join('|');
     if (key === this._drawn) return;
     this._drawn = key;
-    this._draw(st, dark ? 'dark' : 'light', lang);
+    this._draw(st, dark ? 'dark' : 'light', lang, palette);
+  }
+
+  // size: auto: the drawing's width, so its text shows at a readable size here
+  _fit() {
+    if (this._config.size !== 'auto' || !this._width) return null;
+    const base = parseFloat(getComputedStyle(document.documentElement).fontSize) || 16; // the browser's text size
+    const px = Math.min(TEXT_MAX, Math.max(TEXT_PX, TEXT_PX * base / 16));
+    return { width: Math.round(this._width * DRAWN_TEXT / px) };
+  }
+
+  // With tabs: this card's own view and Stats (Ranks and Stats if it's set to Stats)
+  _tabs() { const m = this._config.mode; return [m === 'stats' || m === 'trends' ? 'board' : m, 'stats', 'trends']; }
+  _mode() { return this._config.tabs && this._tab ? this._tab : this._config.mode; }
+
+  _tabBar(t, P, clear) {
+    const outer = document.createElement('div'), bar = document.createElement('div');
+    outer.className = 'tabbar'; bar.className = 'tabs'; bar.setAttribute('role', 'tablist'); outer.appendChild(bar);
+    // The picked tab is filled with the text colour, so its label takes the opposite
+    const lightText = luminance(rgba(P.text) || [0, 0, 0]) > 0.5;
+    const css = { '--tab-bg': clear ? 'transparent' : P.bg, '--tab-text': P.text, '--tab-dim': P.dim, '--tab-line': P.border,
+      '--tab-track': P.surface, '--tab-on': lightText ? '#14181f' : '#ffffff' };
+    Object.entries(css).forEach(([k, v]) => outer.style.setProperty(k, v));
+    for (const m of this._tabs()) {
+      const b = document.createElement('button');
+      b.type = 'button'; b.setAttribute('role', 'tab'); b.textContent = t(TAB_LABEL[m]);
+      b.setAttribute('aria-selected', String(m === this._mode()));
+      b.addEventListener('click', () => { if (m !== this._mode()) { this._tab = m; this._update(); } });
+      bar.appendChild(b);
+    }
+    return outer;
   }
 
   // The state to draw: the live one, or the last known while unavailable
@@ -788,39 +1402,63 @@ class LlmDeckbuilderCard extends HTMLElement {
     return this._last ? { state: 'unavailable', attributes: this._last.attributes } : null;
   }
 
-  async _draw(st, theme, lang) {
+  async _draw(st, theme, lang, palette) {
     if (this._busy) { this._again = true; return; }
     this._busy = (async () => {
       do {
         this._again = false;
-        await this._drawOnce(this._drawable() || st, theme, lang);
+        await this._drawOnce(this._drawable() || st, theme, lang, palette);
       } while (this._again);
     })();
     try { await this._busy; } finally { this._busy = null; }
   }
 
-  async _drawOnce(st, theme, lang) {
-    const cfg = this._config, models = st.attributes.models;
+  async _drawOnce(st, theme, lang, palette) {
+    const cfg = this._config, models = st.attributes.models, t = translator(lang), mode = this._mode();
     const R = NS.ShareDraw.renderer({
-      models: () => models, t: translator(lang), lang: () => lang, makers: NS.makers,
+      models: () => models, history: () => (st.attributes.history && st.attributes.history.days ? st.attributes.history : null), t, lang: () => lang, makers: NS.makers,
       theme: () => theme, asset: p => BASE + p, fontsReady,
     });
     const opts = {
-      mode: cfg.mode, size: cfg.size, theme, brand: cfg.brand, top: Math.max(1, Math.min(20, +cfg.top || 5)),
-      losers: !!cfg.losers, meta: !!cfg.meta, notes: !!cfg.notes, stats: !!cfg.stats, title: cfg.title || '',
+      mode, size: cfg.size, fit: this._fit(), theme, palette, brand: cfg.brand === 'off' ? 'off' : 'mark',
+      bare: this._native(), padPx: 16, shownWidth: this._width, top: Math.max(1, Math.min(20, +cfg.top || 5)),
+      losers: !!cfg.losers, meta: !!cfg.meta, notes: !!cfg.notes, stats: !!cfg.stats, title: cfg.title || '', subtitle: cfg.subtitle || '', insights: +cfg.insights === 5 ? 5 : 3,
       picks: (Array.isArray(cfg.picks) ? cfg.picks : String(cfg.picks || '').split(',')).map(p => findModel(models, p)).filter(Boolean).map(m => m.id),
       card: (findModel(models, cfg.card) || {}).id ?? null,
     };
     const canvas = document.createElement('canvas');
-    await R.drawImage(canvas, opts);
+    const res = await R.drawImage(canvas, opts);
     const url = st.attributes.app_url;
     const wrap = document.createElement(cfg.open_app && url ? 'a' : 'div');
     wrap.className = 'wrap';
     if (wrap.tagName === 'A') { wrap.href = url; wrap.target = '_blank'; wrap.rel = 'noopener noreferrer'; wrap.title = 'Open LLM Deckbuilder'; }
     canvas.setAttribute('role', 'img');
-    canvas.setAttribute('aria-label', R.buildText(opts, 'plain'));
+    canvas.setAttribute('aria-label', R.buildText({ ...opts, brand: 'off' }, 'plain'));
     wrap.appendChild(canvas);
-    this._body.replaceChildren(wrap);
+    // The mark links to Harbinger Industries: a link laid over it, beside the
+    // app link rather than inside it.
+    const art = document.createElement('div');
+    art.className = 'art'; art.appendChild(wrap);
+    if (res && res.mark) {
+      const m = document.createElement('a'), r = res.mark;
+      m.className = 'mark'; m.href = SITE; m.target = '_blank'; m.rel = 'noopener noreferrer';
+      m.title = m.ariaLabel = 'Harbinger Industries';
+      Object.assign(m.style, { left: `${r.x * 100}%`, top: `${r.y * 100}%`, width: `${r.w * 100}%`, height: `${r.h * 100}%` });
+      art.appendChild(m);
+    }
+    // Home Assistant default: the card's own header (ha-card draws it, as on
+    // built-in cards), and the subtitle under it only when one is set.
+    const bare = this._native(), sub = (cfg.subtitle || '').trim();
+    this._card.classList.toggle('bare', bare);
+    this._card.header = bare ? (cfg.title || '').trim() || R.defaultTitle(opts) : '';
+    const subEl = [];
+    if (bare && sub && sub !== '-') {
+      const d = document.createElement('div');
+      d.className = 'subtitle';
+      d.textContent = sub.replace(/\{date\}/g, new Date().toLocaleDateString(lang, { year: 'numeric', month: 'long' }));
+      subEl.push(d);
+    }
+    this._body.replaceChildren(...subEl, ...(cfg.tabs ? [this._tabBar(t, palette || NS.ShareDraw.PALETTES[theme], !!palette)] : []), art);
     if (st.state === 'unavailable') {
       const b = document.createElement('span');
       b.className = 'stale'; b.textContent = 'Offline: last known';
@@ -829,7 +1467,9 @@ class LlmDeckbuilderCard extends HTMLElement {
   }
 
   getCardSize() {
-    const [w, h] = NS.ShareDraw.SIZES[(this._config && this._config.size) || DEFAULTS.size];
+    const size = (this._config && this._config.size) || DEFAULTS.size;
+    if (size === 'auto') return 8;
+    const [w, h] = NS.ShareDraw.SIZES[size];
     return Math.max(3, Math.round((h / w) * 8));
   }
 
@@ -839,41 +1479,52 @@ class LlmDeckbuilderCard extends HTMLElement {
 
   static getStubConfig(hass) {
     const entity = Object.keys(hass.states).find(id => id.startsWith('sensor.') && Array.isArray(hass.states[id].attributes.models) && hass.states[id].attributes.app_url);
-    return { entity: entity || '', mode: 'board', size: 'square' };
+    return { entity: entity || '', mode: 'board', size: 'auto', theme: 'clear', tabs: true, top: 3 };
   }
 
   // The visual editor
   static getConfigForm() {
     const opt = (v, label) => ({ value: v, label });
+    // Home Assistant shows a field's default when the config leaves it out, so
+    // switches that are on by default don't look off.
+    const withDefaults = items => items.map(it => (it.schema ? { ...it, schema: withDefaults(it.schema) }
+      : it.name in DEFAULTS && typeof DEFAULTS[it.name] !== 'object' && DEFAULTS[it.name] !== '' ? { ...it, default: DEFAULTS[it.name] } : it));
     return {
-      schema: [
+      schema: withDefaults([
         { name: 'entity', required: true, selector: { entity: { filter: { integration: 'llm_deckbuilder', domain: 'sensor' } } } },
         { type: 'grid', name: '', schema: [
-          { name: 'mode', selector: { select: { mode: 'dropdown', options: [opt('board', 'Ranks board'), opt('deck', 'A deck you pick'), opt('card', 'One card')] } } },
-          { name: 'size', selector: { select: { mode: 'dropdown', options: [opt('square', 'Square'), opt('desktop', 'Wide (16:9)'), opt('phone', 'Tall (9:16)')] } } },
-          { name: 'theme', selector: { select: { mode: 'dropdown', options: [opt('auto', 'Follow Home Assistant'), opt('dark', 'Dark'), opt('light', 'Light')] } } },
-          { name: 'brand', selector: { select: { mode: 'dropdown', options: [opt('large', 'Large'), opt('small', 'Small'), opt('off', 'Off')] } } },
+          { name: 'mode', selector: { select: { mode: 'dropdown', options: [opt('board', 'Ranks board'), opt('deck', 'A deck you pick'), opt('card', 'One card'), opt('stats', 'Stats'), opt('trends', 'Trends (last 30 days)')] } } },
+          { name: 'size', selector: { select: { mode: 'dropdown', options: [opt('auto', 'Fit to the card (readable text)'), opt('square', 'Square'), opt('desktop', 'Wide (16:9)'), opt('phone', 'Tall (9:16)')] } } },
+          { name: 'theme', selector: { select: { mode: 'dropdown', options: [opt('auto', 'Follow Home Assistant (like a built-in card)'), opt('clear', 'Clear (dashboard colours, Deckbuilder header)'), opt('dark', 'Dark'), opt('light', 'Light')] } } },
         ] },
         { name: 'title', selector: { text: {} } },
-        { name: 'top', selector: { number: { min: 1, max: 20, mode: 'box' } } },
+        { name: 'subtitle', selector: { text: {} } },
+        { type: 'grid', name: '', schema: [
+          { name: 'top', selector: { number: { min: 1, max: 20, mode: 'box' } } },
+          { name: 'insights', selector: { number: { min: 3, max: 5, step: 2, mode: 'box' } } },
+        ] },
         { type: 'grid', name: '', schema: [
           { name: 'losers', selector: { boolean: {} } },
           { name: 'stats', selector: { boolean: {} } },
           { name: 'meta', selector: { boolean: {} } },
           { name: 'notes', selector: { boolean: {} } },
           { name: 'open_app', selector: { boolean: {} } },
+          { name: 'tabs', selector: { boolean: {} } },
+          { name: 'branding', selector: { boolean: {} } },
         ] },
         { name: 'picks', selector: { text: { multiple: true } } },
         { name: 'card', selector: { text: {} } },
-      ],
+      ]),
       computeLabel: s => ({
-        entity: 'Top model sensor', mode: 'Show', size: 'Shape', theme: 'Theme', brand: 'Branding',
-        title: 'Title (empty for the default)', top: 'Places on the board', losers: 'Also the bottom (dropped)',
-        stats: 'Kept / dropped / to review', meta: 'Maker, server, quant, size', notes: 'Your notes',
-        open_app: 'Tap opens the app', picks: 'Deck: model names (up to 12)', card: 'One card: model name',
+        entity: 'Top model sensor', mode: 'Show', size: 'Shape', theme: 'Theme', branding: 'Branding: a small mark',
+        title: 'Title (empty for the default)', subtitle: 'Subtitle (empty for the default)', top: 'Places on the board', insights: 'Trends: insights per side (3 or 5)', losers: 'Also the bottom (dropped)',
+        stats: 'Kept / dropped / new', meta: 'Maker, server, quant, size', notes: 'Your notes',
+        open_app: 'Tap opens the app', tabs: 'Tabs: Stats and Trends', picks: 'Deck: model names (up to 12)', card: 'One card: model name',
       })[s.name],
       computeHelper: s => ({
+        subtitle: 'Default: “Rated by hand on my own hardware · month”. Write {date} for the month, or - for no subtitle.',
         picks: 'Empty: your top 6 kept models.', card: 'Empty: your top model.',
+        tabs: 'Tabs above the image: this view, Stats and Trends (Ranks first if Show is Stats or Trends).',
       })[s.name],
     };
   }
@@ -885,8 +1536,8 @@ if (!customElements.get('llm-deckbuilder-card')) {
   window.customCards.push({
     type: 'llm-deckbuilder-card',
     name: 'LLM Deckbuilder',
-    description: 'Your model rankings: the Ranks board, a deck or one card, as in the app’s Share dialog.',
-    preview: false,
+    description: 'Your model rankings and stats: the Ranks board, a deck, one card or Stats, as in the app’s Share dialog.',
+    preview: true,
     documentationURL: 'https://github.com/gabrlknght/ha-llm-deckbuilder',
   });
 }

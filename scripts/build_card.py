@@ -36,7 +36,7 @@ def main() -> None:
 
     # Only the translations the drawing uses
     en = json.loads((STATIC / "i18n" / "en.json").read_text())
-    literals = set(re.findall(r"'([a-zA-Z]+\.[a-zA-Z.]+)'", draw))
+    literals = set(re.findall(r"'([a-zA-Z]+\.[a-zA-Z.]+)'", draw + card))  # the card's tab labels too
     keys = sorted(k for k in en if k in literals or k.startswith(KEY_PREFIXES))
     strings = {}
     for lang in LANGS:
