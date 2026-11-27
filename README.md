@@ -1,8 +1,17 @@
-# LLM Deckbuilder for Home Assistant
+<p align="center"><img src="images/header.svg" width="460" alt="The LLM Deckbuilder logo and the Home Assistant logo, side by side"></p>
 
-Show your [LLM Deckbuilder](https://github.com/gabrlknght/llm-deckbuilder) rankings, stats and trends on a Home Assistant dashboard. The card draws the same images as the app's Share dialog: the Ranks board, a deck you pick, one card, your Stats, or your Trends, with optional tabs to switch between your view, Stats and Trends. It updates within a second of any change in the app.
+<h1 align="center">LLM Deckbuilder for Home Assistant</h1>
 
-![A Home Assistant dashboard in the dark theme with three LLM Deckbuilder cards drawn like built-in cards, each with Ranks, Stats and Trends tabs: My LLM rankings, My LLM stats with tiles, makers and a chart, and My LLM trends with the last 30 days' changes](https://raw.githubusercontent.com/gabrlknght/ha-llm-deckbuilder/main/images/ha-dashboard-dark.png)
+Put your [LLM Deckbuilder](https://github.com/gabrlknght/llm-deckbuilder) rankings, stats and trends on a Home Assistant dashboard. The card draws with the same code as the app's Share dialog, so what's on your dashboard matches what you'd share.
+
+![A Home Assistant dashboard in the dark theme with three LLM Deckbuilder cards drawn like built-in cards, each with Ranks, Stats and Trends tabs: My LLM rankings, My LLM stats with tiles, makers and a chart, and My LLM trends with the last 30 days' changes](images/ha-dashboard-dark.png)
+
+- **Live.** The card redraws within a second of any keep, drop or rating in the app.
+- **Looks native.** Left on Follow Home Assistant, it uses Home Assistant's own card header and your theme's colours, light or dark.
+- **Five views.** The Ranks board, a deck you pick, one card, Stats, or Trends. Optional tabs switch between your view, Stats and Trends.
+- **Any column.** `size: auto` lays it out for the card's width, or pick square, 16:9 or 9:16.
+- **Read-only.** Home Assistant gets a token that can read your rankings and nothing else.
+- **Sensors too.** The top model and your kept, dropped and new counts, ready for automations.
 
 One install gives you both parts:
 
@@ -29,15 +38,27 @@ The token can read your rankings and its change events, and nothing else. It can
 
 Left on **Follow Home Assistant**, the card looks like a built-in one: Home Assistant's own header, your theme's colours, light or dark, and standard card padding. The rank cards, stats and charts keep their colours.
 
-![The same dashboard in Home Assistant's light theme](https://raw.githubusercontent.com/gabrlknght/ha-llm-deckbuilder/main/images/ha-dashboard-light.png)
+![The same dashboard in Home Assistant's light theme](images/ha-dashboard-light.png)
 
-For the Deckbuilder look, pick **Clear** (its header on your dashboard's colours), **Dark** or **Light**:
+For the Deckbuilder look, pick **Clear**, **Dark** or **Light**:
 
-![Three cards in the Deckbuilder look: Ranks in Clear, a deck in Dark, and one card in Light](https://raw.githubusercontent.com/gabrlknght/ha-llm-deckbuilder/main/images/ha-themes.png)
+![Three cards in the Deckbuilder look: Ranks in Clear, a deck in Dark, and one card in Light](images/ha-themes.png)
+
+**Clear** keeps the Deckbuilder header and draws no background of its own, so the card takes on your dashboard: its card background (see-through themes too), text and divider colours. Places 1 to 3 keep gold, silver and bronze, kept stays green and dropped red. If your theme's secondary text is too faint to read on its card background, the card darkens or lightens it until it is. **Dark** and **Light** draw the Deckbuilder look on its own background.
+
+The views are the same images as the app's Share dialog, in any of the fixed shapes:
+
+<table>
+  <tr>
+    <td width="28%" align="center"><img src="images/share-board-phone.png" alt="A phone-shaped image: the Ranks board with the best winners and biggest losers, deck totals and LLM Deckbuilder branding"><br><sub><code>mode: board</code> · <code>size: phone</code></sub></td>
+    <td width="36%" align="center"><img src="images/share-deck-square.png" alt="A square image in the light theme: six kept models laid out as trading cards"><br><sub><code>mode: deck</code> · <code>size: square</code> · <code>theme: light</code></sub></td>
+    <td width="36%" align="center"><img src="images/share-card-desktop.png" alt="A 16:9 image: one card with its rank, score, details and note beside it"><br><sub><code>mode: card</code> · <code>size: desktop</code></sub></td>
+  </tr>
+</table>
 
 Every option is in the card editor, with a live preview:
 
-<p align="center"><img src="https://raw.githubusercontent.com/gabrlknght/ha-llm-deckbuilder/main/images/ha-editor.png" width="560" alt="The card editor: the sensor, what to show, shape, theme, title, subtitle, places on the board, and switches for the bottom of the board, totals, details, notes, tap to open the app, the Stats and Trends tabs, and branding, with a live preview"></p>
+<p align="center"><img src="images/ha-editor.png" width="560" alt="The card editor: the sensor, what to show, shape, theme, title, subtitle, places on the board, and switches for the bottom of the board, totals, details, notes, tap to open the app, the Stats and Trends tabs, and branding, with a live preview"></p>
 
 Or in YAML:
 
@@ -67,15 +88,31 @@ tabs: false        # tabs above the image: this view, Stats and Trends (Ranks fi
 
 `mode: trends` sums up the last 30 days in a few plain sentences: a green **Rising** list (your #1 holding, the maker of the month, newcomers, climbers and why they climbed) and a red **Falling** list (cards that slipped and why, drops, and cards you keep changing your mind on). `insights` sets 3 or 5 per side. It's worked out from your own keeps, drops and ratings with plain rules, no AI involved, and it's the same list as the Trends panel in the app's Stats view.
 
-`theme: auto` makes the card look like a built-in one: Home Assistant's own card header for the title (a subtitle line only if you set one), your dashboard's colours, light or dark, and 16 px padding. The rows and Stats panels are the same in every theme. `dark` and `light` draw the Deckbuilder look on its own background.
-
 `branding: true` puts only the small Harbinger mark at the bottom, in the theme's secondary colour; it links to harbinger-industries.net. `false` leaves it out. The older `brand:` setting still works when `branding` isn't set (`small` or `large` for on, `off` for off).
-
-`theme: clear` keeps the Deckbuilder header and draws no background of its own, so the card takes on your dashboard: its card background (see-through themes too), text, secondary text and divider colours. Places 1–3 keep gold, silver and bronze, kept stays green and dropped red. If your theme's secondary text is too faint to read on its card background, the card darkens or lightens it until it is.
 
 ## How it stays current
 
-The integration keeps the app's event stream (`/api/events`) open. After any change, the app sends the new scoreboard revision once things settle, and Home Assistant fetches `/api/scoreboard` straight away. If the stream drops (for example, the app restarts), the integration reconnects and catches up. It also polls every 5 minutes as a fallback. If the app is unreachable, the sensors go unavailable and the card shows the last rankings it drew, marked offline.
+The integration keeps the app's event stream (`/api/events`) open. After any change, the app sends the new scoreboard revision once things settle, and Home Assistant fetches `/api/scoreboard` straight away. It also polls every 5 minutes as a fallback.
+
+If the stream drops, the integration checks the app at once. When the app can't be reached, the sensors go unavailable within a second or two, and the card keeps showing your last rankings with an **Offline** row above them. The card also saves that last scoreboard in your browser, so it's still there after a page reload. The integration tries to reconnect every few seconds (never more than 10 apart), and the card is back within a second of the app returning, with the same token: nothing to set up again.
+
+## Privacy
+
+- The integration talks only to your LLM Deckbuilder, at the address you give it. Nothing goes to the internet: no cloud service, no account, no telemetry. The card's fonts and logos are bundled.
+- Home Assistant holds your scoreboard in the Top model sensor, so anyone who can see that sensor can see your cards, including your notes on them. The card shows notes only with `notes: true`. Home Assistant's history database skips the card list: it keeps the counts and a few details of the top model, not your deck.
+- Each browser that shows the card keeps the last scoreboard in its local storage, so it can still draw it while the app is offline. Clearing the site's data removes it.
+- The token is read-only. Revoke it in the app (Share → Home Assistant) and Home Assistant can't read your deck any more.
+
+## Troubleshooting
+
+- **"Couldn't reach LLM Deckbuilder"** when adding the integration. The app has to listen on your network: run it as the installed service, with `--serve`, or in Docker with its port published. Use the address Share → Home Assistant shows, with the computer's network IP, not `localhost` or `127.0.0.1`. Those point at Home Assistant itself.
+- **The card isn't in the card picker, or looks out of date.** Restart Home Assistant, then hard-refresh the dashboard (Ctrl+Shift+R, or Cmd+Shift+R on a Mac). In the companion app, clear its frontend cache.
+- **The card says Offline.** Home Assistant can't reach the app right now, so the card shows your last rankings. When the app is back, the card catches up within seconds by itself.
+- **Home Assistant asks for a new token.** The token was revoked or replaced in the app. Make a new one in Share → Home Assistant and paste it in. Your dashboards and settings stay as they are.
+- **"Too many wrong tokens."** The app blocks an address for a minute after repeated wrong tokens. Wait a minute, then try again.
+- **The app moved to a new address.** Go to Settings → Devices & services → LLM Deckbuilder → ⋮ → Reconfigure, and enter the new address.
+
+Something else? [Open an issue](https://github.com/gabrlknght/ha-llm-deckbuilder/issues) with your Home Assistant and LLM Deckbuilder versions.
 
 ## Development
 
@@ -96,9 +133,24 @@ Tests run in Home Assistant's own test harness against a real app, reached over 
 ```bash
 pip install pytest-homeassistant-custom-component home-assistant-frontend
 HOST=0.0.0.0 PORT=9913 llm-deckbuilder &            # any v1 build
-DECK_URL=http://<this machine's LAN IP>:9913 pytest
+DECK_URL=http://<this machine's LAN IP>:9913 DECK_BIN=$(which llm-deckbuilder) pytest
 ```
+
+With `DECK_BIN` set, one test also stops and restarts its own copy of the app, to check that the sensors go offline and come back by themselves.
 
 ## License
 
-GPL-3.0, like LLM Deckbuilder. Maker logos are from LobeHub Icons (MIT); the trademarks belong to their owners. Fonts are Inter and Orbitron (SIL OFL 1.1).
+[GPL-3.0-only](LICENSE), like LLM Deckbuilder. You can use, study, change and share it. If you distribute it or a modified version, include the source and keep it under GPLv3.
+
+**No warranty, no liability.** LLM Deckbuilder for Home Assistant is free, open-source software, provided as is, without warranty of any kind. You download and use it at your own risk: its author, Avik Nandy, and Harbinger Industries are not liable for any damage or loss that results. The GPLv3 license has the full terms.
+
+The Harbinger Industries name and logo aren't covered by the license. Maker logos are from LobeHub Icons (MIT), except Thinking Machines Lab's wordmark; they're trademarks of their owners, shown only to say who made each model. The bundled Inter and Orbitron fonts use the SIL Open Font License 1.1.
+
+The Home Assistant logo in the header (`images/header.svg`) is a trademark of the Open Home Foundation. The drawing comes from [Simple Icons](https://simpleicons.org/) (CC0 1.0), traced from Home Assistant's [own logo files](https://github.com/home-assistant/assets); its use is covered by Home Assistant's [brand guidelines](https://design.home-assistant.io/#brand/logo). It's there only to show what this integration works with. This project isn't made or endorsed by Home Assistant or the Open Home Foundation.
+
+---
+
+<p align="center">
+  <a href="https://harbinger-industries.net"><img src="custom_components/llm_deckbuilder/frontend/assets/badges/made-by-harbinger-black.svg" height="40" alt="Made by Harbinger"></a><br>
+  <sub>© 2026 Harbinger Industries · Licensed under GPLv3</sub>
+</p>

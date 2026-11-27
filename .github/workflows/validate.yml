@@ -1,0 +1,25 @@
+# The checks the Marketplace's default list (HACS) requires: Home Assistant's
+# hassfest and the HACS repository validation. They must pass before the
+# repo can be submitted to hacs/default.
+name: Validate
+
+on:
+  push:
+  pull_request:
+  schedule:
+    - cron: "0 3 * * *"
+  workflow_dispatch:
+
+jobs:
+  hassfest:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: home-assistant/actions/hassfest@master
+
+  hacs:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: hacs/action@main
+        with:
+          category: integration

@@ -6,6 +6,23 @@
 // makers.js (as NS.ShareDraw and NS.makers) and the STRINGS they use.
 
 const BASE = '/llm_deckbuilder_static/assets/';
+
+// The last scoreboard per sensor, kept in this browser so the card can still
+// draw it (marked offline) after a page reload while the app is unreachable.
+// Only what drawing needs; storage can be off or full, so every use is guarded.
+const SAVE_KEY = entity => `llm-deckbuilder-card:last:${entity}`;
+function saveScoreboard(entity, a) {
+  if (!entity) return;
+  try {
+    localStorage.setItem(SAVE_KEY(entity), JSON.stringify({ revision: a.revision, app_url: a.app_url, models: a.models, history: a.history }));
+  } catch (e) { /* private mode or full: the in-memory copy still works */ }
+}
+function savedScoreboard(entity) {
+  try {
+    const a = entity && JSON.parse(localStorage.getItem(SAVE_KEY(entity)) || 'null');
+    return a && Array.isArray(a.models) ? { state: 'unavailable', attributes: a } : null;
+  } catch (e) { return null; }
+}
 const LANGS = Object.keys(STRINGS);
 const MODES = ['board', 'deck', 'card', 'stats', 'trends'];
 const SIZE_NAMES = ['auto', 'phone', 'square', 'desktop'];
@@ -184,7 +201,14 @@ class LlmDeckbuilderCard extends HTMLElement {
         .tabs button:hover { color: var(--tab-text); }
         .tabs button[aria-selected="true"] { background: var(--tab-text); color: var(--tab-on); cursor: default; }
         .tabs button:focus-visible { outline: 2px solid var(--tab-text); outline-offset: 2px; }
-        .stale { position: absolute; top: 8px; right: 8px; padding: 2px 8px; border-radius: 10px; font: 500 12px/1.6 var(--paper-font-body1_-_font-family, sans-serif); background: var(--warning-color, #f59e0b); color: #000; }
+        /* Offline: its own centred row at the top, above the tabs, in the card's colours */
+        .status { display: flex; justify-content: center; padding: 12px 12px 6px; background: var(--tab-bg); }
+        ha-card.bare .status { padding-top: 0; }
+        .status + .tabbar { padding-top: 6px; }
+        .status span { display: inline-flex; align-items: center; gap: 8px; padding: 5px 14px 5px 11px; border-radius: 999px;
+          font: 500 12.5px/1.2 var(--ha-font-family-body, var(--paper-font-body1_-_font-family, sans-serif));
+          color: var(--tab-dim); background: var(--tab-track); border: 1px solid var(--tab-line); }
+        .status span::before { content: ''; width: 7px; height: 7px; border-radius: 50%; flex: none; background: var(--warning-color, #f59e0b); }
       </style>
       <ha-card><div class="body" style="position:relative"></div></ha-card>`;
     this._card = this.shadowRoot.querySelector('ha-card');
@@ -204,15 +228,20 @@ class LlmDeckbuilderCard extends HTMLElement {
   _update() {
     let st = this._state();
     // Unavailable (the app is off or unreachable): Home Assistant drops the
-    // attributes, so keep drawing the last scoreboard, marked offline.
-    if (st && st.state === 'unavailable' && !Array.isArray(st.attributes.models) && this._last) {
-      st = { state: 'unavailable', attributes: this._last.attributes };
+    // attributes, so keep drawing the last scoreboard, marked offline. It's
+    // also kept in this browser, so a page reload during an outage still has it.
+    const down = st && (st.state === 'unavailable' || st.state === 'unknown') && !Array.isArray(st.attributes.models);
+    if (down && !this._last) this._last = savedScoreboard(this._config.entity);
+    if (down && this._last) st = { state: 'unavailable', attributes: this._last.attributes };
+    if (st && Array.isArray(st.attributes.models) && st.state !== 'unavailable') {
+      if (!this._last || this._last.attributes.revision !== st.attributes.revision) saveScoreboard(this._config.entity, st.attributes);
+      this._last = st;
     }
-    if (st && Array.isArray(st.attributes.models) && st.state !== 'unavailable') this._last = st;
     if (!st || !Array.isArray(st.attributes.models)) {
       this._drawn = '';
       this._body.innerHTML = `<div class="msg"><img src="${BASE}logo.svg" alt=""><div><strong>LLM Deckbuilder</strong><br>${
-        st ? 'This entity has no scoreboard. Choose the integration’s “Top model” sensor.'
+        down ? 'Can’t reach LLM Deckbuilder right now. Your rankings show here as soon as it’s back.'
+          : st ? 'This entity has no scoreboard. Choose the integration’s “Top model” sensor.'
           : !this._config.entity ? 'Add the LLM Deckbuilder integration, then choose its “Top model” sensor.'
           : `Entity not found: ${String(this._config.entity).replace(/[<>&]/g, '')}`}</div></div>`;
       return;
@@ -243,14 +272,28 @@ class LlmDeckbuilderCard extends HTMLElement {
   _tabs() { const m = this._config.mode; return [m === 'stats' || m === 'trends' ? 'board' : m, 'stats', 'trends']; }
   _mode() { return this._config.tabs && this._tab ? this._tab : this._config.mode; }
 
+  // The palette's colours for the rows above the image (tabs, offline status)
+  _rowColours(el, P, clear) {
+    const lightText = luminance(rgba(P.text) || [0, 0, 0]) > 0.5;
+    const css = { '--tab-bg': clear ? 'transparent' : P.bg, '--tab-text': P.text, '--tab-dim': P.dim, '--tab-line': P.border,
+      '--tab-track': P.surface, '--tab-on': lightText ? '#14181f' : '#ffffff' };
+    Object.entries(css).forEach(([k, v]) => el.style.setProperty(k, v));
+  }
+
+  _status(P, clear) {
+    const row = document.createElement('div'), pill = document.createElement('span');
+    row.className = 'status'; row.setAttribute('role', 'status');
+    pill.textContent = 'Offline · showing the last update';
+    row.appendChild(pill);
+    this._rowColours(row, P, clear);
+    return row;
+  }
+
   _tabBar(t, P, clear) {
     const outer = document.createElement('div'), bar = document.createElement('div');
     outer.className = 'tabbar'; bar.className = 'tabs'; bar.setAttribute('role', 'tablist'); outer.appendChild(bar);
     // The picked tab is filled with the text colour, so its label takes the opposite
-    const lightText = luminance(rgba(P.text) || [0, 0, 0]) > 0.5;
-    const css = { '--tab-bg': clear ? 'transparent' : P.bg, '--tab-text': P.text, '--tab-dim': P.dim, '--tab-line': P.border,
-      '--tab-track': P.surface, '--tab-on': lightText ? '#14181f' : '#ffffff' };
-    Object.entries(css).forEach(([k, v]) => outer.style.setProperty(k, v));
+    this._rowColours(outer, P, clear);
     for (const m of this._tabs()) {
       const b = document.createElement('button');
       b.type = 'button'; b.setAttribute('role', 'tab'); b.textContent = t(TAB_LABEL[m]);
@@ -324,12 +367,9 @@ class LlmDeckbuilderCard extends HTMLElement {
       d.textContent = sub.replace(/\{date\}/g, new Date().toLocaleDateString(lang, { year: 'numeric', month: 'long' }));
       subEl.push(d);
     }
-    this._body.replaceChildren(...subEl, ...(cfg.tabs ? [this._tabBar(t, palette || NS.ShareDraw.PALETTES[theme], !!palette)] : []), art);
-    if (st.state === 'unavailable') {
-      const b = document.createElement('span');
-      b.className = 'stale'; b.textContent = 'Offline: last known';
-      this._body.appendChild(b);
-    }
+    const P = palette || NS.ShareDraw.PALETTES[theme];
+    this._body.replaceChildren(...subEl, ...(st.state === 'unavailable' ? [this._status(P, !!palette)] : []),
+      ...(cfg.tabs ? [this._tabBar(t, P, !!palette)] : []), art);
   }
 
   getCardSize() {

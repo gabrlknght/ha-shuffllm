@@ -12,7 +12,7 @@ from homeassistant.exceptions import ConfigEntryAuthFailed
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, UpdateFailed
 
 from .api import DeckbuilderAuthError, DeckbuilderClient, DeckbuilderError
-from .const import DOMAIN, POLL_INTERVAL
+from .const import DOMAIN, POLL_INTERVAL, RETRY_MAX
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -48,12 +48,14 @@ class DeckbuilderCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         # waits for a burst of edits to settle), so fetch right away: the
         # debounced async_request_refresh could hold it back 10 seconds.
         # The stream also starts with the current revision, which catches
-        # up on anything missed while it was down.
-        if not self.data or self.data.get("revision") != revision:
+        # up on anything missed while it was down. After an outage the
+        # revision is often the same as before, but the sensors are still
+        # unavailable: refresh then too, or they'd wait for the next poll.
+        if not self.last_update_success or not self.data or self.data.get("revision") != revision:
             await self.async_refresh()
 
     async def listen_forever(self) -> None:
-        """Follow the app's events; reconnect with a growing pause."""
+        """Follow the app's events; reconnect with a short, growing pause."""
         delay = 2
         while True:
             try:
@@ -66,5 +68,10 @@ class DeckbuilderCoordinator(DataUpdateCoordinator[dict[str, Any]]):
                 delay = 300
             except Exception as err:  # noqa: BLE001 - any failure just means retry later
                 _LOGGER.debug("Event stream from %s ended: %s", self.client.url, err)
-                delay = min(delay * 2, 60)
+                delay = min(delay * 2, RETRY_MAX)
+            # The stream is down: ask the app now, so the sensors (and the
+            # card's offline row) show it within seconds, not at the next poll.
+            # If the app is just restarting, this finds it back up.
+            if self.last_update_success:
+                await self.async_refresh()
             await asyncio.sleep(delay)

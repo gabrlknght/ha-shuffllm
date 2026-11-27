@@ -162,3 +162,83 @@ async def test_card_is_served(hass: HomeAssistant, hass_client) -> None:
     entry = hass.config_entries.async_entries(DOMAIN)[0]
     assert await hass.config_entries.async_unload(entry.entry_id)
     await hass.async_block_till_done()
+
+
+# The app restarting: the sensors go unavailable within seconds and come back
+# by themselves, with the same token. Needs the app's binary, since the test
+# stops and starts its own copy (on DECK_URL's address, port 9914):
+#   DECK_BIN=path/to/llm-deckbuilder DECK_URL=http://192.168.x.y:9913 pytest
+DECK_BIN = os.environ.get("DECK_BIN", "")
+
+
+async def test_app_restart_recovers(hass: HomeAssistant, tmp_path) -> None:
+    if not DECK_BIN:
+        pytest.skip("set DECK_BIN to the app's binary")
+    import subprocess
+    import time
+    from urllib.parse import urlparse
+
+    from custom_components.llm_deckbuilder import coordinator as coord
+
+    host, port = urlparse(DECK_URL).hostname, 9914
+    url, local = f"http://{host}:{port}", f"http://127.0.0.1:{port}"
+    env = {**os.environ, "HOST": "0.0.0.0", "PORT": str(port), "DB_DIR": str(tmp_path), "HOME": str(tmp_path),
+           "NO_BROWSER": "1", "APP_WINDOW": "0", "OLLAMA_URL": "off", "LMSTUDIO_URL": "off"}
+
+    def start():
+        p = subprocess.Popen([DECK_BIN], env=env, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        for _ in range(100):
+            try:
+                urllib.request.urlopen(local + "/api/version", timeout=1)
+                return p
+            except OSError:
+                time.sleep(0.1)
+        raise RuntimeError("the app didn't start")
+
+    def stop(p):
+        p.terminate()
+        p.wait(10)
+
+    async def wait_for(check, limit):
+        t0 = time.monotonic()
+        while time.monotonic() - t0 < limit:
+            await asyncio.sleep(0.2)
+            await hass.async_block_till_done()
+            st = hass.states.get("sensor.llm_deckbuilder_top_model")
+            if st and check(st):
+                return time.monotonic() - t0
+        return None
+
+    import pytest_socket
+    pytest_socket.socket_allow_hosts([host, "127.0.0.1"], allow_unix_socket=True)
+    app = await hass.async_add_executor_job(start)
+    try:
+        def seed():
+            req = urllib.request.Request(local + "/api/models", method="POST", data=json.dumps({"name": "restart-model", "rating": 4, "approved": True}).encode())
+            req.add_header("Content-Type", "application/json")
+            urllib.request.urlopen(req, timeout=5)
+            req = urllib.request.Request(local + "/api/integration", method="POST")
+            with urllib.request.urlopen(req, timeout=5) as r:
+                return json.loads(r.read())["token"]
+        token = await hass.async_add_executor_job(seed)
+        result = await hass.config_entries.flow.async_init(DOMAIN, context={"source": config_entries.SOURCE_USER})
+        result = await hass.config_entries.flow.async_configure(result["flow_id"], {"url": url, "token": token})
+        entry = result["result"]
+        assert await wait_for(lambda s: s.state == "restart-model", 10) is not None
+
+        await hass.async_add_executor_job(stop, app)
+        took = await wait_for(lambda s: s.state == "unavailable", 15)
+        assert took is not None and took < 10, f"went offline after {took} s"
+        print(f"\noffline after {took:.1f} s")
+
+        await asyncio.sleep(3)  # down for a little while, as a restart can be
+        app = await hass.async_add_executor_job(start)
+        took = await wait_for(lambda s: s.state == "restart-model" and s.attributes.get("models"), coord.RETRY_MAX + 10)
+        assert took is not None, "never came back"
+        assert entry.state is config_entries.ConfigEntryState.LOADED  # same token, no reauthentication
+        assert not [f for f in hass.config_entries.flow.async_progress() if f["context"].get("source") == config_entries.SOURCE_REAUTH]
+        print(f"\nback {took:.1f} s after the app started")
+        assert await hass.config_entries.async_unload(entry.entry_id)
+        await hass.async_block_till_done()
+    finally:
+        await hass.async_add_executor_job(stop, app)
