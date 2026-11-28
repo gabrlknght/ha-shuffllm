@@ -1,0 +1,68 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "ShuffLLM に接続",
+        "description": "Home Assistant から届く場所で ShuffLLM を動かしてください（インストールしたサービス、`--serve`、または Docker）。アプリで 共有 → Home Assistant を開くと、アドレスの確認と読み取り専用トークンの作成ができます。",
+        "data": {
+          "url": "アドレス",
+          "token": "読み取り専用トークン"
+        },
+        "data_description": {
+          "url": "例：http://192.168.1.20:9876",
+          "token": "ldb_ro_ で始まります。アプリのサインインがオフ（ACCESS_KEY=off）なら空欄のままにします。"
+        }
+      },
+      "reauth_confirm": {
+        "title": "新しいトークンが必要です",
+        "description": "{url} の ShuffLLM がトークンを受け付けませんでした。取り消されたか、置き換えられた可能性があります。アプリ（共有 → Home Assistant）で新しいトークンを作り、ここに貼り付けてください。",
+        "data": {
+          "token": "読み取り専用トークン"
+        }
+      },
+      "reconfigure": {
+        "title": "アドレスまたはトークンを変更",
+        "data": {
+          "url": "アドレス",
+          "token": "読み取り専用トークン"
+        },
+        "data_description": {
+          "token": "空欄のままにすると、今のトークンを使い続けます。"
+        }
+      }
+    },
+    "error": {
+      "cannot_connect": "そのアドレスの ShuffLLM に接続できませんでした。アプリが動いていてネットワークから届くこと、ポートが正しいことを確認してください。",
+      "invalid_auth": "アプリがトークンを受け付けませんでした。共有 → Home Assistant で新しいトークンを作ってください。",
+      "rate_limited": "直近 1 分間に Home Assistant からの誤ったトークンが多すぎます。1 分待ってから、もう一度お試しください。"
+    },
+    "abort": {
+      "already_configured": "この ShuffLLM はすでに設定されています。",
+      "reauth_successful": "新しいトークンは有効です。",
+      "reconfigure_successful": "保存しました。"
+    }
+  },
+  "entity": {
+    "sensor": {
+      "top_model": {
+        "name": "トップモデル"
+      },
+      "kept": {
+        "name": "キープ",
+        "unit_of_measurement": "モデル"
+      },
+      "dropped": {
+        "name": "ドロップ",
+        "unit_of_measurement": "モデル"
+      },
+      "to_review": {
+        "name": "新規",
+        "unit_of_measurement": "モデル"
+      },
+      "total": {
+        "name": "カード",
+        "unit_of_measurement": "モデル"
+      }
+    }
+  }
+}

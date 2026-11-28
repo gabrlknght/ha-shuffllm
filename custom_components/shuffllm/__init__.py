@@ -1,6 +1,6 @@
-"""LLM Deckbuilder: your model rankings in Home Assistant.
+"""ShuffLLM: your model rankings in Home Assistant.
 
-Reads a running LLM Deckbuilder app (the scoreboard and its change events)
+Reads a running ShuffLLM app (the scoreboard and its change events)
 and serves a dashboard card that draws the same images as the app's Share
 dialog.
 """
@@ -19,9 +19,9 @@ from homeassistant.helpers import config_validation as cv
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
 from homeassistant.helpers.typing import ConfigType
 
-from .api import DeckbuilderClient
+from .api import ShuffllmClient
 from .const import CARD_FILE, CONF_TOKEN, CONF_URL, DOMAIN, FRONTEND_URL
-from .coordinator import DeckbuilderConfigEntry, DeckbuilderCoordinator
+from .coordinator import ShuffllmConfigEntry, ShuffllmCoordinator
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -42,9 +42,9 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
     return True
 
 
-async def async_setup_entry(hass: HomeAssistant, entry: DeckbuilderConfigEntry) -> bool:
-    client = DeckbuilderClient(async_get_clientsession(hass), entry.data[CONF_URL], entry.data.get(CONF_TOKEN))
-    coordinator = DeckbuilderCoordinator(hass, entry, client)
+async def async_setup_entry(hass: HomeAssistant, entry: ShuffllmConfigEntry) -> bool:
+    client = ShuffllmClient(async_get_clientsession(hass), entry.data[CONF_URL], entry.data.get(CONF_TOKEN))
+    coordinator = ShuffllmCoordinator(hass, entry, client)
     await coordinator.async_config_entry_first_refresh()
     entry.runtime_data = coordinator
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
@@ -54,5 +54,5 @@ async def async_setup_entry(hass: HomeAssistant, entry: DeckbuilderConfigEntry) 
     return True
 
 
-async def async_unload_entry(hass: HomeAssistant, entry: DeckbuilderConfigEntry) -> bool:
+async def async_unload_entry(hass: HomeAssistant, entry: ShuffllmConfigEntry) -> bool:
     return await hass.config_entries.async_unload_platforms(entry, PLATFORMS)

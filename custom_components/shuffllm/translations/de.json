@@ -1,0 +1,68 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Mit ShuffLLM verbinden",
+        "description": "Starte ShuffLLM dort, wo Home Assistant es erreicht (der installierte Dienst, `--serve` oder Docker). Öffne in der App Teilen → Home Assistant: Dort stehen die Adresse und ein schreibgeschütztes Token.",
+        "data": {
+          "url": "Adresse",
+          "token": "Schreibgeschütztes Token"
+        },
+        "data_description": {
+          "url": "Zum Beispiel http://192.168.1.20:9876",
+          "token": "Beginnt mit ldb_ro_. Leer lassen, wenn die Anmeldung der App aus ist (ACCESS_KEY=off)."
+        }
+      },
+      "reauth_confirm": {
+        "title": "Neues Token nötig",
+        "description": "ShuffLLM unter {url} hat das Token nicht angenommen. Es wurde vielleicht widerrufen oder ersetzt. Erstelle in der App ein neues (Teilen → Home Assistant) und füge es hier ein.",
+        "data": {
+          "token": "Schreibgeschütztes Token"
+        }
+      },
+      "reconfigure": {
+        "title": "Adresse oder Token ändern",
+        "data": {
+          "url": "Adresse",
+          "token": "Schreibgeschütztes Token"
+        },
+        "data_description": {
+          "token": "Leer lassen, um das aktuelle Token zu behalten."
+        }
+      }
+    },
+    "error": {
+      "cannot_connect": "ShuffLLM ist unter dieser Adresse nicht erreichbar. Prüfe, ob die App läuft, im Netzwerk erreichbar ist und der Port stimmt.",
+      "invalid_auth": "Die App hat das Token nicht angenommen. Erstelle ein neues unter Teilen → Home Assistant.",
+      "rate_limited": "Zu viele falsche Tokens von Home Assistant in der letzten Minute. Warte eine Minute und versuche es dann erneut."
+    },
+    "abort": {
+      "already_configured": "Dieses ShuffLLM ist bereits eingerichtet.",
+      "reauth_successful": "Das neue Token funktioniert.",
+      "reconfigure_successful": "Gespeichert."
+    }
+  },
+  "entity": {
+    "sensor": {
+      "top_model": {
+        "name": "Top-Modell"
+      },
+      "kept": {
+        "name": "Behalten",
+        "unit_of_measurement": "Modelle"
+      },
+      "dropped": {
+        "name": "Aussortiert",
+        "unit_of_measurement": "Modelle"
+      },
+      "to_review": {
+        "name": "Neu",
+        "unit_of_measurement": "Modelle"
+      },
+      "total": {
+        "name": "Karten",
+        "unit_of_measurement": "Modelle"
+      }
+    }
+  }
+}

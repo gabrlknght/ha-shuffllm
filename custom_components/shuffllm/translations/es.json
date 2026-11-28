@@ -1,0 +1,68 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Conectar con ShuffLLM",
+        "description": "Ejecuta ShuffLLM donde Home Assistant pueda alcanzarlo (el servicio instalado, `--serve` o Docker). En la app, abre Compartir → Home Assistant para ver su dirección y crear un token de solo lectura.",
+        "data": {
+          "url": "Dirección",
+          "token": "Token de solo lectura"
+        },
+        "data_description": {
+          "url": "Por ejemplo http://192.168.1.20:9876",
+          "token": "Empieza por ldb_ro_. Déjalo vacío si el inicio de sesión de la app está desactivado (ACCESS_KEY=off)."
+        }
+      },
+      "reauth_confirm": {
+        "title": "Hace falta un token nuevo",
+        "description": "ShuffLLM en {url} no aceptó el token. Puede que se haya revocado o sustituido. Crea uno nuevo en la app (Compartir → Home Assistant) y pégalo aquí.",
+        "data": {
+          "token": "Token de solo lectura"
+        }
+      },
+      "reconfigure": {
+        "title": "Cambiar la dirección o el token",
+        "data": {
+          "url": "Dirección",
+          "token": "Token de solo lectura"
+        },
+        "data_description": {
+          "token": "Déjalo vacío para conservar el token actual."
+        }
+      }
+    },
+    "error": {
+      "cannot_connect": "No se pudo conectar con ShuffLLM en esa dirección. Comprueba que la app esté en marcha y accesible en tu red, y que el puerto sea correcto.",
+      "invalid_auth": "La app no aceptó el token. Crea uno nuevo en Compartir → Home Assistant.",
+      "rate_limited": "Demasiados tokens incorrectos desde Home Assistant en el último minuto. Espera un minuto y vuelve a intentarlo."
+    },
+    "abort": {
+      "already_configured": "Este ShuffLLM ya está configurado.",
+      "reauth_successful": "El nuevo token funciona.",
+      "reconfigure_successful": "Guardado."
+    }
+  },
+  "entity": {
+    "sensor": {
+      "top_model": {
+        "name": "Mejor modelo"
+      },
+      "kept": {
+        "name": "Conservados",
+        "unit_of_measurement": "modelos"
+      },
+      "dropped": {
+        "name": "Descartados",
+        "unit_of_measurement": "modelos"
+      },
+      "to_review": {
+        "name": "Nuevos",
+        "unit_of_measurement": "modelos"
+      },
+      "total": {
+        "name": "Cartas",
+        "unit_of_measurement": "modelos"
+      }
+    }
+  }
+}

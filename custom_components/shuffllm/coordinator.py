@@ -11,20 +11,20 @@ from homeassistant.core import HomeAssistant
 from homeassistant.exceptions import ConfigEntryAuthFailed
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, UpdateFailed
 
-from .api import DeckbuilderAuthError, DeckbuilderClient, DeckbuilderError
+from .api import ShuffllmAuthError, ShuffllmClient, ShuffllmError
 from .const import DOMAIN, POLL_INTERVAL, RETRY_MAX
 
 _LOGGER = logging.getLogger(__name__)
 
-type DeckbuilderConfigEntry = ConfigEntry[DeckbuilderCoordinator]
+type ShuffllmConfigEntry = ConfigEntry[ShuffllmCoordinator]
 
 
-class DeckbuilderCoordinator(DataUpdateCoordinator[dict[str, Any]]):
+class ShuffllmCoordinator(DataUpdateCoordinator[dict[str, Any]]):
     """Holds the latest /api/scoreboard."""
 
-    config_entry: DeckbuilderConfigEntry
+    config_entry: ShuffllmConfigEntry
 
-    def __init__(self, hass: HomeAssistant, entry: DeckbuilderConfigEntry, client: DeckbuilderClient) -> None:
+    def __init__(self, hass: HomeAssistant, entry: ShuffllmConfigEntry, client: ShuffllmClient) -> None:
         super().__init__(
             hass,
             _LOGGER,
@@ -38,10 +38,10 @@ class DeckbuilderCoordinator(DataUpdateCoordinator[dict[str, Any]]):
     async def _async_update_data(self) -> dict[str, Any]:
         try:
             return await self.client.scoreboard()
-        except DeckbuilderAuthError as err:
+        except ShuffllmAuthError as err:
             raise ConfigEntryAuthFailed(str(err)) from err
-        except DeckbuilderError as err:
-            raise UpdateFailed(f"Can't reach LLM Deckbuilder at {self.client.url}: {err}") from err
+        except ShuffllmError as err:
+            raise UpdateFailed(f"Can't reach ShuffLLM at {self.client.url}: {err}") from err
 
     async def _on_revision(self, revision: str) -> None:
         # The app sends one only when the scoreboard really changed (it
@@ -63,7 +63,7 @@ class DeckbuilderCoordinator(DataUpdateCoordinator[dict[str, Any]]):
                 delay = 2  # the app closed it cleanly (restart): come back quickly
             except asyncio.CancelledError:
                 raise
-            except DeckbuilderAuthError:
+            except ShuffllmAuthError:
                 # The poll will notice too and start reauthentication
                 delay = 300
             except Exception as err:  # noqa: BLE001 - any failure just means retry later

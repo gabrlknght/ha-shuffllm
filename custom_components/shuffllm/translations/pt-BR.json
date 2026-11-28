@@ -1,0 +1,68 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Conectar ao ShuffLLM",
+        "description": "Rode o ShuffLLM onde o Home Assistant consiga alcançá-lo (o serviço instalado, `--serve` ou Docker). No app, abra Compartilhar → Home Assistant para ver o endereço e criar um token somente leitura.",
+        "data": {
+          "url": "Endereço",
+          "token": "Token somente leitura"
+        },
+        "data_description": {
+          "url": "Por exemplo http://192.168.1.20:9876",
+          "token": "Começa com ldb_ro_. Deixe vazio se o login do app estiver desligado (ACCESS_KEY=off)."
+        }
+      },
+      "reauth_confirm": {
+        "title": "É preciso um novo token",
+        "description": "O ShuffLLM em {url} não aceitou o token. Ele pode ter sido revogado ou substituído. Crie um novo no app (Compartilhar → Home Assistant) e cole aqui.",
+        "data": {
+          "token": "Token somente leitura"
+        }
+      },
+      "reconfigure": {
+        "title": "Mudar o endereço ou o token",
+        "data": {
+          "url": "Endereço",
+          "token": "Token somente leitura"
+        },
+        "data_description": {
+          "token": "Deixe vazio para manter o token atual."
+        }
+      }
+    },
+    "error": {
+      "cannot_connect": "Não foi possível acessar o ShuffLLM nesse endereço. Verifique se o app está rodando, se está acessível na sua rede e se a porta está certa.",
+      "invalid_auth": "O app não aceitou o token. Crie um novo em Compartilhar → Home Assistant.",
+      "rate_limited": "Muitos tokens errados vindos do Home Assistant no último minuto. Espere um minuto e tente de novo."
+    },
+    "abort": {
+      "already_configured": "Este ShuffLLM já está configurado.",
+      "reauth_successful": "O novo token funciona.",
+      "reconfigure_successful": "Salvo."
+    }
+  },
+  "entity": {
+    "sensor": {
+      "top_model": {
+        "name": "Melhor modelo"
+      },
+      "kept": {
+        "name": "Mantidos",
+        "unit_of_measurement": "modelos"
+      },
+      "dropped": {
+        "name": "Descartados",
+        "unit_of_measurement": "modelos"
+      },
+      "to_review": {
+        "name": "Novos",
+        "unit_of_measurement": "modelos"
+      },
+      "total": {
+        "name": "Cartas",
+        "unit_of_measurement": "modelos"
+      }
+    }
+  }
+}

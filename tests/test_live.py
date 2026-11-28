@@ -1,7 +1,7 @@
-"""Against a real LLM Deckbuilder app, reached over the LAN so the token is
+"""Against a real ShuffLLM app, reached over the LAN so the token is
 required. Start one first, listening on the network:
 
-    HOST=0.0.0.0 PORT=9913 llm-deckbuilder        (from this repo: any build)
+    HOST=0.0.0.0 PORT=9913 shuffllm        (from this repo: any build)
 
     DECK_URL=http://192.168.x.y:9913 pytest tests/test_live.py
 
@@ -21,7 +21,7 @@ from homeassistant import config_entries
 from homeassistant.core import HomeAssistant
 from homeassistant.data_entry_flow import FlowResultType
 
-from custom_components.llm_deckbuilder.const import DOMAIN
+from custom_components.shuffllm.const import DOMAIN
 
 DECK_URL = os.environ.get("DECK_URL", "")
 pytestmark = pytest.mark.skipif(not DECK_URL, reason="set DECK_URL to a running app")
@@ -98,7 +98,7 @@ async def test_sensors_and_live_updates(hass: HomeAssistant) -> None:
     board = await hass.async_add_executor_job(_local, "GET", "/api/scoreboard")
 
     top, top_id = _sensor(hass, "top_model")
-    assert top_id == "sensor.llm_deckbuilder_top_model"  # the id the app's card YAML uses
+    assert top_id == "sensor.shuffllm_top_model"  # the id the app's card YAML uses
     leader = next(m for m in board["models"] if m["approved"] is True and m["place"] == 1)
     assert top.state == leader["name"]
     assert len(top.attributes["models"]) == board["stats"]["total"]
@@ -154,10 +154,10 @@ async def test_card_is_served(hass: HomeAssistant, hass_client) -> None:
     assert await async_setup_component(hass, "http", {})
     await _setup(hass)
     client = await hass_client()
-    resp = await client.get("/llm_deckbuilder_static/llm-deckbuilder-card.js")
+    resp = await client.get("/shuffllm_static/shuffllm-card.js")
     assert resp.status == 200
-    assert "customElements.define('llm-deckbuilder-card'" in await resp.text()
-    resp = await client.get("/llm_deckbuilder_static/assets/makers/qwen.svg")
+    assert "customElements.define('shuffllm-card'" in await resp.text()
+    resp = await client.get("/shuffllm_static/assets/makers/qwen.svg")
     assert resp.status == 200
     entry = hass.config_entries.async_entries(DOMAIN)[0]
     assert await hass.config_entries.async_unload(entry.entry_id)
@@ -167,7 +167,7 @@ async def test_card_is_served(hass: HomeAssistant, hass_client) -> None:
 # The app restarting: the sensors go unavailable within seconds and come back
 # by themselves, with the same token. Needs the app's binary, since the test
 # stops and starts its own copy (on DECK_URL's address, port 9914):
-#   DECK_BIN=path/to/llm-deckbuilder DECK_URL=http://192.168.x.y:9913 pytest
+#   DECK_BIN=path/to/shuffllm DECK_URL=http://192.168.x.y:9913 pytest
 DECK_BIN = os.environ.get("DECK_BIN", "")
 
 
@@ -178,7 +178,7 @@ async def test_app_restart_recovers(hass: HomeAssistant, tmp_path) -> None:
     import time
     from urllib.parse import urlparse
 
-    from custom_components.llm_deckbuilder import coordinator as coord
+    from custom_components.shuffllm import coordinator as coord
 
     host, port = urlparse(DECK_URL).hostname, 9914
     url, local = f"http://{host}:{port}", f"http://127.0.0.1:{port}"
@@ -204,7 +204,7 @@ async def test_app_restart_recovers(hass: HomeAssistant, tmp_path) -> None:
         while time.monotonic() - t0 < limit:
             await asyncio.sleep(0.2)
             await hass.async_block_till_done()
-            st = hass.states.get("sensor.llm_deckbuilder_top_model")
+            st = hass.states.get("sensor.shuffllm_top_model")
             if st and check(st):
                 return time.monotonic() - t0
         return None

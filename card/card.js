@@ -1,16 +1,16 @@
-// ── LLM Deckbuilder card ──
+// ── ShuffLLM card ──
 // Draws your Ranks board, a deck, one card or your Stats from the integration's "Top
 // model" sensor, the same images as the app's Share dialog. It redraws when
 // the deck changes (the sensor's revision), the theme flips or the language
 // changes. Bundled by scripts/build_card.py with the app's share-draw.js and
 // makers.js (as NS.ShareDraw and NS.makers) and the STRINGS they use.
 
-const BASE = '/llm_deckbuilder_static/assets/';
+const BASE = '/shuffllm_static/assets/';
 
 // The last scoreboard per sensor, kept in this browser so the card can still
 // draw it (marked offline) after a page reload while the app is unreachable.
 // Only what drawing needs; storage can be off or full, so every use is guarded.
-const SAVE_KEY = entity => `llm-deckbuilder-card:last:${entity}`;
+const SAVE_KEY = entity => `shuffllm-card:last:${entity}`;
 function saveScoreboard(entity, a) {
   if (!entity) return;
   try {
@@ -29,7 +29,7 @@ const SIZE_NAMES = ['auto', 'phone', 'square', 'desktop'];
 // size: auto draws for the card's own width, with body text at TEXT_PX (or
 // the browser's text size, if that's larger, up to TEXT_MAX)
 const TEXT_PX = 14, TEXT_MAX = 16, DRAWN_TEXT = 24; // DRAWN_TEXT: body text in the drawing, in its own pixels
-const THEMES = ['auto', 'dark', 'light', 'clear'];
+const THEMES = ['auto', 'dark', 'light', 'clear', 'neo'];
 const DEFAULTS = {
   mode: 'board', size: 'square', theme: 'auto', brand: 'small', top: 5, losers: false,
   meta: true, notes: false, stats: true, title: '', subtitle: '', picks: [], card: '', open_app: true, tabs: false, branding: true, insights: 3,
@@ -48,6 +48,8 @@ function fontsReady() {
     const faces = [
       new FontFace('Inter', `url(${BASE}fonts/inter-var.woff2) format('woff2')`, { weight: '100 900', unicodeRange: LATIN }),
       new FontFace('Orbitron', `url(${BASE}fonts/orbitron-var.woff2) format('woff2')`, { weight: '400 900', unicodeRange: LATIN }),
+      // Neo Skyline's font, at the same fixed 88% width as in the app
+      new FontFace('Saira', `url(${BASE}fonts/saira-var.woff2) format('woff2')`, { weight: '100 900', stretch: '88%' }),
     ];
     fontsLoading = Promise.all(faces.map(f => f.load().then(ff => { document.fonts.add(ff); }).catch(() => {})));
   }
@@ -60,6 +62,13 @@ function pickLang(code) {
   if (STRINGS[code]) return code;
   const base = code.split('-')[0].toLowerCase();
   return LANGS.find(l => l.toLowerCase() === base || l.split('-')[0] === base) || 'en';
+}
+// The dashboard's language where there's no hass object (the editor form is
+// static): Home Assistant's own element, then the page's lang attribute.
+function pageLang() {
+  const ha = document.querySelector('home-assistant');
+  const h = ha && ha.hass;
+  return pickLang((h && ((h.locale && h.locale.language) || h.language)) || document.documentElement.lang || navigator.language);
 }
 function translator(lang) {
   const dict = STRINGS[lang] || {}, fallback = STRINGS.en;
@@ -136,7 +145,7 @@ function findModel(models, ref) {
     || models.find(m => m.name.toLowerCase() === s.toLowerCase()) || null;
 }
 
-class LlmDeckbuilderCard extends HTMLElement {
+class ShuffllmCard extends HTMLElement {
   constructor() {
     super();
     this.attachShadow({ mode: 'open' });
@@ -148,8 +157,9 @@ class LlmDeckbuilderCard extends HTMLElement {
   setConfig(config) {
     // No entity yet (the card picker's preview before the integration is set
     // up): say what to choose instead of failing.
-    if (!config) throw new Error('Choose the LLM Deckbuilder "Top model" sensor as the entity.');
+    if (!config) throw new Error(translator(pageLang())('ha.msg.choose'));
     if (config.mode && !MODES.includes(config.mode)) throw new Error(`mode must be one of: ${MODES.join(', ')}`);
+    if (config.theme === 'neo-skyline') config = { ...config, theme: 'neo' };
     if (config.theme && !THEMES.includes(config.theme)) throw new Error(`theme must be one of: ${THEMES.join(', ')}`);
     if (config.size && !SIZE_NAMES.includes(config.size)) throw new Error(`size must be one of: ${SIZE_NAMES.join(', ')}`);
     this._config = { ...DEFAULTS, ...config };
@@ -237,18 +247,17 @@ class LlmDeckbuilderCard extends HTMLElement {
       if (!this._last || this._last.attributes.revision !== st.attributes.revision) saveScoreboard(this._config.entity, st.attributes);
       this._last = st;
     }
+    const lang = pickLang((this._hass.locale && this._hass.locale.language) || this._hass.language);
     if (!st || !Array.isArray(st.attributes.models)) {
       this._drawn = '';
-      this._body.innerHTML = `<div class="msg"><img src="${BASE}logo.svg" alt=""><div><strong>LLM Deckbuilder</strong><br>${
-        down ? 'Can’t reach LLM Deckbuilder right now. Your rankings show here as soon as it’s back.'
-          : st ? 'This entity has no scoreboard. Choose the integration’s “Top model” sensor.'
-          : !this._config.entity ? 'Add the LLM Deckbuilder integration, then choose its “Top model” sensor.'
-          : `Entity not found: ${String(this._config.entity).replace(/[<>&]/g, '')}`}</div></div>`;
+      const t = translator(lang);
+      this._body.innerHTML = `<div class="msg"><img src="${BASE}logo.svg" alt=""><div><strong>ShuffLLM</strong><br>${
+        (down ? t('ha.msg.down') : st ? t('ha.msg.noBoard') : !this._config.entity ? t('ha.msg.add')
+          : t('ha.msg.notFound', { entity: String(this._config.entity) })).replace(/[<>&]/g, '')}</div></div>`;
       return;
     }
     const th = this._config.theme, haDark = !!(this._hass.themes && this._hass.themes.darkMode);
     const dark = th === 'auto' || th === 'clear' ? haDark : th === 'dark';
-    const lang = pickLang((this._hass.locale && this._hass.locale.language) || this._hass.language);
     // The clear theme follows the dashboard's colours, so they're part of what was drawn
     if (this._clear() && !this.isConnected) return; // drawn from connectedCallback
     const palette = this._clear() ? clearPalette(this._card, dark) : null;
@@ -257,7 +266,7 @@ class LlmDeckbuilderCard extends HTMLElement {
     const key = [st.attributes.revision, this._mode(), JSON.stringify(fit), dark, lang, st.state === 'unavailable', JSON.stringify(this._config), JSON.stringify(palette), this._native() ? this._width : ''].join('|');
     if (key === this._drawn) return;
     this._drawn = key;
-    this._draw(st, dark ? 'dark' : 'light', lang, palette);
+    this._draw(st, th === 'neo' ? 'neo' : dark ? 'dark' : 'light', lang, palette);
   }
 
   // size: auto: the drawing's width, so its text shows at a readable size here
@@ -280,10 +289,10 @@ class LlmDeckbuilderCard extends HTMLElement {
     Object.entries(css).forEach(([k, v]) => el.style.setProperty(k, v));
   }
 
-  _status(P, clear) {
+  _status(P, clear, t) {
     const row = document.createElement('div'), pill = document.createElement('span');
     row.className = 'status'; row.setAttribute('role', 'status');
-    pill.textContent = 'Offline · showing the last update';
+    pill.textContent = t('ha.msg.offline');
     row.appendChild(pill);
     this._rowColours(row, P, clear);
     return row;
@@ -340,7 +349,7 @@ class LlmDeckbuilderCard extends HTMLElement {
     const url = st.attributes.app_url;
     const wrap = document.createElement(cfg.open_app && url ? 'a' : 'div');
     wrap.className = 'wrap';
-    if (wrap.tagName === 'A') { wrap.href = url; wrap.target = '_blank'; wrap.rel = 'noopener noreferrer'; wrap.title = 'Open LLM Deckbuilder'; }
+    if (wrap.tagName === 'A') { wrap.href = url; wrap.target = '_blank'; wrap.rel = 'noopener noreferrer'; wrap.title = 'Open ShuffLLM'; }
     canvas.setAttribute('role', 'img');
     canvas.setAttribute('aria-label', R.buildText({ ...opts, brand: 'off' }, 'plain'));
     wrap.appendChild(canvas);
@@ -368,7 +377,7 @@ class LlmDeckbuilderCard extends HTMLElement {
       subEl.push(d);
     }
     const P = palette || NS.ShareDraw.PALETTES[theme];
-    this._body.replaceChildren(...subEl, ...(st.state === 'unavailable' ? [this._status(P, !!palette)] : []),
+    this._body.replaceChildren(...subEl, ...(st.state === 'unavailable' ? [this._status(P, !!palette, t)] : []),
       ...(cfg.tabs ? [this._tabBar(t, P, !!palette)] : []), art);
   }
 
@@ -390,18 +399,19 @@ class LlmDeckbuilderCard extends HTMLElement {
 
   // The visual editor
   static getConfigForm() {
-    const opt = (v, label) => ({ value: v, label });
+    const t = translator(pageLang());
+    const opt = (v, key) => ({ value: v, label: key.startsWith('ha.') ? t(key) : key });
     // Home Assistant shows a field's default when the config leaves it out, so
     // switches that are on by default don't look off.
     const withDefaults = items => items.map(it => (it.schema ? { ...it, schema: withDefaults(it.schema) }
       : it.name in DEFAULTS && typeof DEFAULTS[it.name] !== 'object' && DEFAULTS[it.name] !== '' ? { ...it, default: DEFAULTS[it.name] } : it));
     return {
       schema: withDefaults([
-        { name: 'entity', required: true, selector: { entity: { filter: { integration: 'llm_deckbuilder', domain: 'sensor' } } } },
+        { name: 'entity', required: true, selector: { entity: { filter: { integration: 'shuffllm', domain: 'sensor' } } } },
         { type: 'grid', name: '', schema: [
-          { name: 'mode', selector: { select: { mode: 'dropdown', options: [opt('board', 'Ranks board'), opt('deck', 'A deck you pick'), opt('card', 'One card'), opt('stats', 'Stats'), opt('trends', 'Trends (last 30 days)')] } } },
-          { name: 'size', selector: { select: { mode: 'dropdown', options: [opt('auto', 'Fit to the card (readable text)'), opt('square', 'Square'), opt('desktop', 'Wide (16:9)'), opt('phone', 'Tall (9:16)')] } } },
-          { name: 'theme', selector: { select: { mode: 'dropdown', options: [opt('auto', 'Follow Home Assistant (like a built-in card)'), opt('clear', 'Clear (dashboard colours, Deckbuilder header)'), opt('dark', 'Dark'), opt('light', 'Light')] } } },
+          { name: 'mode', selector: { select: { mode: 'dropdown', options: ['board', 'deck', 'card', 'stats', 'trends'].map(v => opt(v, 'ha.opt.' + v)) } } },
+          { name: 'size', selector: { select: { mode: 'dropdown', options: ['auto', 'square', 'desktop', 'phone'].map(v => opt(v, 'ha.size.' + v)) } } },
+          { name: 'theme', selector: { select: { mode: 'dropdown', options: [...['auto', 'clear', 'dark', 'light'].map(v => opt(v, 'ha.theme.' + v)), opt('neo', 'Neo Skyline')] } } },
         ] },
         { name: 'title', selector: { text: {} } },
         { name: 'subtitle', selector: { text: {} } },
@@ -421,29 +431,21 @@ class LlmDeckbuilderCard extends HTMLElement {
         { name: 'picks', selector: { text: { multiple: true } } },
         { name: 'card', selector: { text: {} } },
       ]),
-      computeLabel: s => ({
-        entity: 'Top model sensor', mode: 'Show', size: 'Shape', theme: 'Theme', branding: 'Branding: a small mark',
-        title: 'Title (empty for the default)', subtitle: 'Subtitle (empty for the default)', top: 'Places on the board', insights: 'Trends: insights per side (3 or 5)', losers: 'Also the bottom (dropped)',
-        stats: 'Kept / dropped / new', meta: 'Maker, server, quant, size', notes: 'Your notes',
-        open_app: 'Tap opens the app', tabs: 'Tabs: Stats and Trends', picks: 'Deck: model names (up to 12)', card: 'One card: model name',
-      })[s.name],
-      computeHelper: s => ({
-        subtitle: 'Default: “Rated by hand on my own hardware · month”. Write {date} for the month, or - for no subtitle.',
-        picks: 'Empty: your top 6 kept models.', card: 'Empty: your top model.',
-        tabs: 'Tabs above the image: this view, Stats and Trends (Ranks first if Show is Stats or Trends).',
-      })[s.name],
+      // Every field has a label; four have a line of help under them
+      computeLabel: s => (s.name ? t('ha.label.' + s.name) : undefined),
+      computeHelper: s => (['subtitle', 'picks', 'card', 'tabs'].includes(s.name) ? t('ha.help.' + s.name) : undefined),
     };
   }
 }
 
-if (!customElements.get('llm-deckbuilder-card')) {
-  customElements.define('llm-deckbuilder-card', LlmDeckbuilderCard);
+if (!customElements.get('shuffllm-card')) {
+  customElements.define('shuffllm-card', ShuffllmCard);
   window.customCards = window.customCards || [];
   window.customCards.push({
-    type: 'llm-deckbuilder-card',
-    name: 'LLM Deckbuilder',
-    description: 'Your model rankings and stats: the Ranks board, a deck, one card or Stats, as in the app’s Share dialog.',
+    type: 'shuffllm-card',
+    name: 'ShuffLLM',
+    description: translator(pageLang())('ha.desc'),
     preview: true,
-    documentationURL: 'https://github.com/gabrlknght/ha-llm-deckbuilder',
+    documentationURL: 'https://github.com/gabrlknght/ha-shuffllm',
   });
 }

@@ -1,8 +1,8 @@
-"""Constants for the LLM Deckbuilder integration."""
+"""Constants for the ShuffLLM integration."""
 
 from datetime import timedelta
 
-DOMAIN = "llm_deckbuilder"
+DOMAIN = "shuffllm"
 
 CONF_URL = "url"
 CONF_TOKEN = "token"
@@ -16,5 +16,5 @@ POLL_INTERVAL = timedelta(minutes=5)
 RETRY_MAX = 10
 
 # The card's files are served from here (frontend/ in this folder).
-FRONTEND_URL = "/llm_deckbuilder_static"
-CARD_FILE = "llm-deckbuilder-card.js"
+FRONTEND_URL = "/shuffllm_static"
+CARD_FILE = "shuffllm-card.js"

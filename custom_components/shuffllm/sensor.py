@@ -18,7 +18,7 @@ from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
 
 from .const import DOMAIN
-from .coordinator import DeckbuilderConfigEntry, DeckbuilderCoordinator
+from .coordinator import ShuffllmConfigEntry, ShuffllmCoordinator
 
 PARALLEL_UPDATES = 0  # all read from the coordinator
 
@@ -63,7 +63,7 @@ TOP = DeckSensorDescription(
 
 async def async_setup_entry(
     hass: HomeAssistant,
-    entry: DeckbuilderConfigEntry,
+    entry: ShuffllmConfigEntry,
     async_add_entities: AddConfigEntryEntitiesCallback,
 ) -> None:
     coordinator = entry.runtime_data
@@ -72,20 +72,20 @@ async def async_setup_entry(
     )
 
 
-class DeckSensor(CoordinatorEntity[DeckbuilderCoordinator], SensorEntity):
+class DeckSensor(CoordinatorEntity[ShuffllmCoordinator], SensorEntity):
     _attr_has_entity_name = True
     entity_description: DeckSensorDescription
 
-    def __init__(self, coordinator: DeckbuilderCoordinator, description: DeckSensorDescription) -> None:
+    def __init__(self, coordinator: ShuffllmCoordinator, description: DeckSensorDescription) -> None:
         super().__init__(coordinator)
         self.entity_description = description
         entry = coordinator.config_entry
         self._attr_unique_id = f"{entry.entry_id}_{description.key}"
         self._attr_device_info = DeviceInfo(
             identifiers={(DOMAIN, entry.entry_id)},
-            name="LLM Deckbuilder",
+            name="ShuffLLM",
             manufacturer="Harbinger Industries",
-            model="LLM Deckbuilder",
+            model="ShuffLLM",
             sw_version=(coordinator.data or {}).get("version"),
             configuration_url=coordinator.client.url,
             entry_type=DeviceEntryType.SERVICE,

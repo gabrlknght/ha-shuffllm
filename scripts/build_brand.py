@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
 """Make the integration's brand icons from the app's own logo.
 
-    python3 scripts/build_brand.py [path/to/llm-deckbuilder checkout]
+    python3 scripts/build_brand.py [path/to/shuffllm checkout]
 
 Home Assistant (2026.3+) and the Marketplace read custom_components/
-llm_deckbuilder/brand/. They need PNG (no SVG): a square icon, trimmed to
+shuffllm/brand/. They need PNG (no SVG): a square icon, trimmed to
 the artwork, 256 px (icon.png) and 512 px (icon@2x.png), transparent.
 This renders the app's static/logo.svg (the card-stack mark in the app's
 header) with Inkscape, trims it and pads it to a square. Its outline keeps
@@ -23,8 +23,8 @@ from pathlib import Path
 from PIL import Image
 
 ROOT = Path(__file__).resolve().parent.parent
-APP = Path(sys.argv[1]) if len(sys.argv) > 1 else ROOT.parent / "llm-reviewer"
-OUT = ROOT / "custom_components" / "llm_deckbuilder" / "brand"
+APP = Path(sys.argv[1]) if len(sys.argv) > 1 else ROOT.parent / "shuffllm"
+OUT = ROOT / "custom_components" / "shuffllm" / "brand"
 
 
 def main() -> None:

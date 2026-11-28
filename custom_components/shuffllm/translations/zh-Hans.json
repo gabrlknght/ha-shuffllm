@@ -1,0 +1,68 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "连接到 ShuffLLM",
+        "description": "请在 Home Assistant 能访问到的地方运行 ShuffLLM（已安装的服务、`--serve` 或 Docker）。在应用中打开 分享 → Home Assistant，可以查看地址并创建只读令牌。",
+        "data": {
+          "url": "地址",
+          "token": "只读令牌"
+        },
+        "data_description": {
+          "url": "例如 http://192.168.1.20:9876",
+          "token": "以 ldb_ro_ 开头。如果应用的登录已关闭（ACCESS_KEY=off），请留空。"
+        }
+      },
+      "reauth_confirm": {
+        "title": "需要新的令牌",
+        "description": "位于 {url} 的 ShuffLLM 没有接受该令牌。它可能已被撤销或替换。请在应用中（分享 → Home Assistant）创建一个新令牌并粘贴到这里。",
+        "data": {
+          "token": "只读令牌"
+        }
+      },
+      "reconfigure": {
+        "title": "更改地址或令牌",
+        "data": {
+          "url": "地址",
+          "token": "只读令牌"
+        },
+        "data_description": {
+          "token": "留空则保留当前令牌。"
+        }
+      }
+    },
+    "error": {
+      "cannot_connect": "无法通过该地址连接到 ShuffLLM。请确认应用正在运行、可以在你的网络中访问，并且端口正确。",
+      "invalid_auth": "应用没有接受该令牌。请在 分享 → Home Assistant 中创建一个新令牌。",
+      "rate_limited": "过去一分钟内来自 Home Assistant 的错误令牌太多。请等一分钟后再试。"
+    },
+    "abort": {
+      "already_configured": "此 ShuffLLM 已经设置过了。",
+      "reauth_successful": "新令牌可以使用。",
+      "reconfigure_successful": "已保存。"
+    }
+  },
+  "entity": {
+    "sensor": {
+      "top_model": {
+        "name": "最佳模型"
+      },
+      "kept": {
+        "name": "保留",
+        "unit_of_measurement": "个模型"
+      },
+      "dropped": {
+        "name": "淘汰",
+        "unit_of_measurement": "个模型"
+      },
+      "to_review": {
+        "name": "新",
+        "unit_of_measurement": "个模型"
+      },
+      "total": {
+        "name": "卡片",
+        "unit_of_measurement": "个模型"
+      }
+    }
+  }
+}

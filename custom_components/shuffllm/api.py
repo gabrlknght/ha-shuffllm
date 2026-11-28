@@ -1,4 +1,4 @@
-"""Talks to LLM Deckbuilder: the scoreboard and its "deck changed" events.
+"""Talks to ShuffLLM: the scoreboard and its "deck changed" events.
 
 Kept free of Home Assistant imports so it can be tested on its own.
 """
@@ -14,20 +14,20 @@ import aiohttp
 _LOGGER = logging.getLogger(__name__)
 
 
-class DeckbuilderError(Exception):
+class ShuffllmError(Exception):
     """The app couldn't be reached or answered with an error."""
 
 
-class DeckbuilderAuthError(DeckbuilderError):
+class ShuffllmAuthError(ShuffllmError):
     """The token is wrong, revoked, or missing while the app needs one."""
 
 
-class DeckbuilderRateLimited(DeckbuilderError):
+class ShuffllmRateLimited(ShuffllmError):
     """Too many wrong tokens from this address in the last minute."""
 
 
-class DeckbuilderClient:
-    """Reads one LLM Deckbuilder app."""
+class ShuffllmClient:
+    """Reads one ShuffLLM app."""
 
     def __init__(self, session: aiohttp.ClientSession, url: str, token: str | None) -> None:
         self._session = session
@@ -48,18 +48,18 @@ class DeckbuilderClient:
                 timeout=aiohttp.ClientTimeout(total=15),
             ) as resp:
                 if resp.status in (401, 403):
-                    raise DeckbuilderAuthError(await _error_text(resp))
+                    raise ShuffllmAuthError(await _error_text(resp))
                 if resp.status == 429:
-                    raise DeckbuilderRateLimited(await _error_text(resp))
+                    raise ShuffllmRateLimited(await _error_text(resp))
                 if resp.status != 200:
-                    raise DeckbuilderError(f"HTTP {resp.status}: {await _error_text(resp)}")
+                    raise ShuffllmError(f"HTTP {resp.status}: {await _error_text(resp)}")
                 data = await resp.json(content_type=None)
-        except DeckbuilderError:
+        except ShuffllmError:
             raise
         except (TimeoutError, aiohttp.ClientError, ValueError) as err:
-            raise DeckbuilderError(str(err) or type(err).__name__) from err
-        if not isinstance(data, dict) or data.get("app") != "llm-deckbuilder":
-            raise DeckbuilderError("that address doesn't answer like LLM Deckbuilder")
+            raise ShuffllmError(str(err) or type(err).__name__) from err
+        if not isinstance(data, dict) or data.get("app") not in ("shuffllm", "llm-deckbuilder"):
+            raise ShuffllmError("that address doesn't answer like ShuffLLM")
         return data
 
     async def listen(self, on_revision: Callable[[str], Awaitable[None]]) -> None:
@@ -71,9 +71,9 @@ class DeckbuilderClient:
             timeout=aiohttp.ClientTimeout(total=None, sock_connect=15, sock_read=90),
         ) as resp:
             if resp.status in (401, 403):
-                raise DeckbuilderAuthError(await _error_text(resp))
+                raise ShuffllmAuthError(await _error_text(resp))
             if resp.status != 200:
-                raise DeckbuilderError(f"HTTP {resp.status}")
+                raise ShuffllmError(f"HTTP {resp.status}")
             event, data = "", []
             async for raw in resp.content:
                 line = raw.decode("utf-8", "replace").rstrip("\r\n")

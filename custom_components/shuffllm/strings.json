@@ -2,8 +2,8 @@
   "config": {
     "step": {
       "user": {
-        "title": "Connect to LLM Deckbuilder",
-        "description": "Run LLM Deckbuilder where Home Assistant can reach it (the installed service, `--serve`, or Docker). In the app, open Share → Home Assistant to see its address and make a read-only token.",
+        "title": "Connect to ShuffLLM",
+        "description": "Run ShuffLLM where Home Assistant can reach it (the installed service, `--serve`, or Docker). In the app, open Share → Home Assistant to see its address and make a read-only token.",
         "data": {
           "url": "Address",
           "token": "Read-only token"
@@ -15,7 +15,7 @@
       },
       "reauth_confirm": {
         "title": "New token needed",
-        "description": "LLM Deckbuilder at {url} didn't accept the token. It may have been revoked or replaced. Make a new one in the app (Share → Home Assistant) and paste it here.",
+        "description": "ShuffLLM at {url} didn't accept the token. It may have been revoked or replaced. Make a new one in the app (Share → Home Assistant) and paste it here.",
         "data": {
           "token": "Read-only token"
         }
@@ -32,12 +32,12 @@
       }
     },
     "error": {
-      "cannot_connect": "Couldn't reach LLM Deckbuilder at that address. Check that the app is running and reachable on your network, and that the port is right.",
+      "cannot_connect": "Couldn't reach ShuffLLM at that address. Check that the app is running and reachable on your network, and that the port is right.",
       "invalid_auth": "The app didn't accept the token. Make a new one in Share → Home Assistant.",
       "rate_limited": "Too many wrong tokens from Home Assistant in the last minute. Wait a minute, then try again."
     },
     "abort": {
-      "already_configured": "This LLM Deckbuilder is already set up.",
+      "already_configured": "This ShuffLLM is already set up.",
       "reauth_successful": "The new token works.",
       "reconfigure_successful": "Saved."
     }

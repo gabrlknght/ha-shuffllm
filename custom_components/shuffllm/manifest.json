@@ -1,0 +1,13 @@
+{
+  "domain": "shuffllm",
+  "name": "ShuffLLM",
+  "codeowners": ["@gabrlknght"],
+  "config_flow": true,
+  "dependencies": ["frontend", "http"],
+  "documentation": "https://github.com/gabrlknght/ha-shuffllm",
+  "integration_type": "service",
+  "iot_class": "local_push",
+  "issue_tracker": "https://github.com/gabrlknght/ha-shuffllm/issues",
+  "requirements": [],
+  "version": "1.0.0"
+}

@@ -5,7 +5,7 @@ from pathlib import Path
 from homeassistant.core import HomeAssistant
 from homeassistant.setup import async_setup_component
 
-BRAND = Path(__file__).parent.parent / "custom_components" / "llm_deckbuilder" / "brand"
+BRAND = Path(__file__).parent.parent / "custom_components" / "shuffllm" / "brand"
 
 
 async def test_brand_icon_is_served(hass: HomeAssistant, hass_client) -> None:
@@ -19,6 +19,6 @@ async def test_brand_icon_is_served(hass: HomeAssistant, hass_client) -> None:
         ("dark_icon.png", icon),  # no dark variant: falls back to the icon
         ("logo.png", icon),  # no logo: the icon stands in
     ):
-        resp = await client.get(f"/api/brands/integration/llm_deckbuilder/{image}?placeholder=no")
+        resp = await client.get(f"/api/brands/integration/shuffllm/{image}?placeholder=no")
         assert resp.status == 200, image
         assert await resp.read() == want, image

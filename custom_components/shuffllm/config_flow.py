@@ -16,10 +16,10 @@ from homeassistant.helpers.selector import (
 )
 
 from .api import (
-    DeckbuilderAuthError,
-    DeckbuilderClient,
-    DeckbuilderError,
-    DeckbuilderRateLimited,
+    ShuffllmAuthError,
+    ShuffllmClient,
+    ShuffllmError,
+    ShuffllmRateLimited,
     normalize_url,
 )
 from .const import CONF_TOKEN, CONF_URL, DOMAIN
@@ -27,18 +27,18 @@ from .const import CONF_TOKEN, CONF_URL, DOMAIN
 TOKEN_SELECTOR = TextSelector(TextSelectorConfig(type=TextSelectorType.PASSWORD))
 
 
-class DeckbuilderConfigFlow(ConfigFlow, domain=DOMAIN):
+class ShuffllmConfigFlow(ConfigFlow, domain=DOMAIN):
     VERSION = 1
 
     async def _check(self, url: str, token: str | None) -> tuple[dict[str, str], dict[str, Any] | None]:
-        client = DeckbuilderClient(async_get_clientsession(self.hass), url, token)
+        client = ShuffllmClient(async_get_clientsession(self.hass), url, token)
         try:
             return {}, await client.scoreboard()
-        except DeckbuilderAuthError:
+        except ShuffllmAuthError:
             return {"base": "invalid_auth"}, None
-        except DeckbuilderRateLimited:
+        except ShuffllmRateLimited:
             return {"base": "rate_limited"}, None
-        except DeckbuilderError:
+        except ShuffllmError:
             return {"base": "cannot_connect"}, None
 
     async def async_step_user(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
@@ -51,7 +51,7 @@ class DeckbuilderConfigFlow(ConfigFlow, domain=DOMAIN):
             errors, board = await self._check(url, token)
             if not errors and board is not None:
                 return self.async_create_entry(
-                    title="LLM Deckbuilder",
+                    title="ShuffLLM",
                     data={CONF_URL: url, CONF_TOKEN: token},
                 )
         schema = vol.Schema(
