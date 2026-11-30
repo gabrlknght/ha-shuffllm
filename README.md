@@ -2,6 +2,10 @@
 
 <h1 align="center">ShuffLLM for Home Assistant</h1>
 
+<p align="center">
+  <a href="https://ko-fi.com/Z8P22B24DK"><img src="https://ko-fi.com/img/githubbutton_sm.svg" alt="Support ShuffLLM on Ko-fi"></a>
+</p>
+
 Put your [ShuffLLM](https://github.com/gabrlknght/shuffllm) rankings, stats and trends on a Home Assistant dashboard. The card draws with the same code as the app's Share dialog, so what's on your dashboard matches what you'd share.
 
 ![A Home Assistant dashboard in the dark theme with three ShuffLLM cards drawn like built-in cards, each with Ranks, Stats and Trends tabs: My LLM rankings, My LLM stats with tiles, makers and a chart, and My LLM trends with the last 30 days' changes](images/ha-dashboard-dark.png)
@@ -157,6 +161,10 @@ The Harbinger Industries name and logo aren't covered by the license. Maker logo
 The Home Assistant logo in the header (`images/header.svg`) is a trademark of the Open Home Foundation. The drawing comes from [Simple Icons](https://simpleicons.org/) (CC0 1.0), traced from Home Assistant's [own logo files](https://github.com/home-assistant/assets); its use is covered by Home Assistant's [brand guidelines](https://design.home-assistant.io/#brand/logo). It's there only to show what this integration works with. This project isn't made or endorsed by Home Assistant or the Open Home Foundation.
 
 ---
+
+<p align="center">
+  <a href="https://ko-fi.com/Z8P22B24DK"><img src="https://ko-fi.com/img/githubbutton_sm.svg" alt="Support ShuffLLM on Ko-fi"></a>
+</p>
 
 <p align="center">
   <a href="https://harbinger-industries.net"><img src="custom_components/shuffllm/frontend/assets/badges/made-by-harbinger-black.svg" height="40" alt="Made by Harbinger"></a><br>
