@@ -42,7 +42,7 @@ Left on **Follow Home Assistant**, the card looks like a built-in one: Home Assi
 
 For the ShuffLLM look, pick **Clear**, **Dark**, **Light** or **Neo Skyline** (`neo`), the app's neon night theme:
 
-![Three cards in the ShuffLLM look: Ranks in Clear, a deck in Dark, and one card in Light](images/ha-themes.png)
+![Three cards in the ShuffLLM look: Ranks in Clear, a deck in Neo Skyline, and one card in Light](images/ha-themes.png)
 
 **Clear** keeps the ShuffLLM header and draws no background of its own, so the card takes on your dashboard: its card background (see-through themes too), text and divider colours. Places 1 to 3 keep gold, silver and bronze, kept stays green and dropped red. If your theme's secondary text is too faint to read on its card background, the card darkens or lightens it until it is. **Dark** and **Light** draw the ShuffLLM look on its own background.
 
@@ -60,7 +60,7 @@ The views are the same images as the app's Share dialog, in any of the fixed sha
 
 Every option is in the card editor, with a live preview:
 
-<p align="center"><img src="images/ha-editor.png" width="560" alt="The card editor: the sensor, what to show, shape, theme, title, subtitle, places on the board, and switches for the bottom of the board, totals, details, notes, tap to open the app, the Stats and Trends tabs, and branding, with a live preview"></p>
+<p align="center"><img src="images/ha-editor.png" width="560" alt="The card editor: the sensor, what to show, shape, theme, title, subtitle, a folded section for your own headings, places on the board, and switches for the bottom of the board, totals, details, notes, tap to open the app, the Stats and Trends tabs, and branding, with a live preview"></p>
 
 Or in YAML:
 
@@ -73,12 +73,16 @@ theme: auto        # auto (like a built-in card) | clear | dark | light | neo
 branding: true     # the small Harbinger mark at the bottom; false hides it
 top: 5             # board: places shown
 insights: 3        # trends: sentences per side, 3 or 5
-losers: false      # board: also the biggest losers
+losers: false      # board: also the losers
 stats: true        # kept / dropped / new
 meta: true         # maker, server, quant, size
 notes: false       # your notes on each card (may be private)
 title: ""          # empty: the default title
 subtitle: ""       # empty: "Rated by hand on my own hardware · month"; {date} is the month, "-" hides it
+winners_label: "" # board: your own heading for the winners (empty: "Winners")
+losers_label: ""  # board: your own heading for the losers (empty: "Losers")
+rising_label: ""  # trends: your own heading for the rising list (empty: "Rising")
+falling_label: "" # trends: your own heading for the falling list (empty: "Falling")
 picks:             # deck: up to 12 model names (empty: your top 6)
   - "Qwen3-30B-A3B"
 card: ""           # card: a model name (empty: your top model)

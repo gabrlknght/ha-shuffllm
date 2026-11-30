@@ -30,9 +30,11 @@ const SIZE_NAMES = ['auto', 'phone', 'square', 'desktop'];
 // the browser's text size, if that's larger, up to TEXT_MAX)
 const TEXT_PX = 14, TEXT_MAX = 16, DRAWN_TEXT = 24; // DRAWN_TEXT: body text in the drawing, in its own pixels
 const THEMES = ['auto', 'dark', 'light', 'clear', 'neo'];
+// Heading fields in the editor, and the drawing's text each one replaces
+const HEADINGS = { winners_label: 'lb.winners', losers_label: 'lb.losers', rising_label: 'trends.rising', falling_label: 'trends.falling' };
 const DEFAULTS = {
   mode: 'board', size: 'square', theme: 'auto', brand: 'small', top: 5, losers: false,
-  meta: true, notes: false, stats: true, title: '', subtitle: '', picks: [], card: '', open_app: true, tabs: false, branding: true, insights: 3,
+  meta: true, notes: false, stats: true, title: '', subtitle: '', winners_label: '', losers_label: '', rising_label: '', falling_label: '', picks: [], card: '', open_app: true, tabs: false, branding: true, insights: 3,
 };
 // Tab labels: the app's own view names
 const SITE = 'https://harbinger-industries.net';
@@ -332,7 +334,10 @@ class ShuffllmCard extends HTMLElement {
   }
 
   async _drawOnce(st, theme, lang, palette) {
-    const cfg = this._config, models = st.attributes.models, t = translator(lang), mode = this._mode();
+    const cfg = this._config, models = st.attributes.models, mode = this._mode(), tr = translator(lang);
+    // Your own headings, if you wrote any
+    const own = Object.fromEntries(Object.entries(HEADINGS).map(([field, key]) => [key, String(cfg[field] || '').trim()]));
+    const t = (key, vars) => own[key] || tr(key, vars);
     const R = NS.ShareDraw.renderer({
       models: () => models, history: () => (st.attributes.history && st.attributes.history.days ? st.attributes.history : null), t, lang: () => lang, makers: NS.makers,
       theme: () => theme, asset: p => BASE + p, fontsReady,
@@ -415,6 +420,16 @@ class ShuffllmCard extends HTMLElement {
         ] },
         { name: 'title', selector: { text: {} } },
         { name: 'subtitle', selector: { text: {} } },
+        { type: 'expandable', name: 'headings', icon: 'mdi:format-title', flatten: true, schema: [
+          { type: 'grid', name: '', schema: [ // Ranks
+            { name: 'winners_label', selector: { text: { prefix: '▲' } } },
+            { name: 'losers_label', selector: { text: { prefix: '▼' } } },
+          ] },
+          { type: 'grid', name: '', schema: [ // Trends
+            { name: 'rising_label', selector: { text: { prefix: '▲' } } },
+            { name: 'falling_label', selector: { text: { prefix: '▼' } } },
+          ] },
+        ] },
         { type: 'grid', name: '', schema: [
           { name: 'top', selector: { number: { min: 1, max: 20, mode: 'box' } } },
           { name: 'insights', selector: { number: { min: 3, max: 5, step: 2, mode: 'box' } } },
@@ -432,7 +447,8 @@ class ShuffllmCard extends HTMLElement {
         { name: 'card', selector: { text: {} } },
       ]),
       // Every field has a label; four have a line of help under them
-      computeLabel: s => (s.name ? t('ha.label.' + s.name) : undefined),
+      // A heading field's label is the heading it replaces, in your language
+      computeLabel: s => (HEADINGS[s.name] ? t(HEADINGS[s.name]) : s.name ? t('ha.label.' + s.name) : undefined),
       computeHelper: s => (['subtitle', 'picks', 'card', 'tabs'].includes(s.name) ? t('ha.help.' + s.name) : undefined),
     };
   }
