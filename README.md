@@ -24,7 +24,7 @@ One install gives you both parts:
 
 ## What you need
 
-- ShuffLLM **v1.0 or later**, running where Home Assistant can reach it: the installed service (`--install-service`), `--serve`, or Docker.
+- ShuffLLM **0.9 or later**, running where Home Assistant can reach it: the installed service (`--install-service`), `--serve`, or Docker.
 - Home Assistant **2025.2** or later.
 
 ## Install
@@ -144,7 +144,7 @@ Tests run in Home Assistant's own test harness against a real app, reached over 
 
 ```bash
 pip install pytest-homeassistant-custom-component home-assistant-frontend
-HOST=0.0.0.0 PORT=9913 shuffllm &            # any v1 build
+HOST=0.0.0.0 PORT=9913 shuffllm &            # any 0.9 build
 DECK_URL=http://<this machine's LAN IP>:9913 DECK_BIN=$(which shuffllm) pytest
 ```
 
