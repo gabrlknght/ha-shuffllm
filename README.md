@@ -82,7 +82,7 @@ stats: true        # kept / dropped / new
 meta: true         # maker, server, quant, size
 notes: false       # your notes on each card (may be private)
 title: ""          # empty: the default title
-subtitle: ""       # empty: "Rated by hand on my own hardware · month"; {date} is the month, "-" hides it
+subtitle: ""       # empty: the month and year; {date} is the month and year, "-" hides it
 winners_label: "" # board: your own heading for the winners (empty: "Winners")
 losers_label: ""  # board: your own heading for the losers (empty: "Losers")
 rising_label: ""  # trends: your own heading for the rising list (empty: "Rising")
