@@ -1,5 +1,5 @@
 // ShuffLLM card for Home Assistant. Built by scripts/build_card.py
-// from card/card.js and ShuffLLM v1.0.0-rc16-108-gb680d19 (static/makers.js,
+// from card/card.js and ShuffLLM v1.0.0 (static/makers.js,
 // static/share-draw.js, static/i18n). GPL-3.0. Don't edit: rebuild.
 (function () {
 const NS = {};
