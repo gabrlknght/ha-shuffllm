@@ -340,7 +340,7 @@ class ShuffllmCard extends HTMLElement {
     const t = (key, vars) => own[key] || tr(key, vars);
     const R = NS.ShareDraw.renderer({
       models: () => models, history: () => (st.attributes.history && st.attributes.history.days ? st.attributes.history : null), t, lang: () => lang, makers: NS.makers,
-      theme: () => theme, asset: p => BASE + p, fontsReady,
+      theme: () => theme, asset: p => BASE + p, fontsReady, neoCity: NS.neoCity,
     });
     const opts = {
       mode, size: cfg.size, fit: this._fit(), theme, palette, brand: cfg.brand === 'off' ? 'off' : 'mark',

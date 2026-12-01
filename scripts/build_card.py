@@ -3,8 +3,9 @@
 
     python3 scripts/build_card.py [path/to/shuffllm checkout]
 
-The card draws with the app's static/share-draw.js and makers.js, so it
-shows exactly what the app's Share dialog does. This copies those, the
+The card draws with the app's static/share-draw.js, makers.js and
+neo-city.js (Neo Skyline's city), so it shows exactly what the app's
+Share dialog does. This copies those, the
 fonts, logos and the translations they use into
 custom_components/shuffllm/frontend/, and bundles the card. Run it
 after changing card/card.js or updating the app, and commit the result:
@@ -46,6 +47,7 @@ def main() -> None:
         sys.exit(f"no static/share-draw.js under {APP}; pass the app's checkout as the argument")
     draw = (STATIC / "share-draw.js").read_text()
     makers = (STATIC / "makers.js").read_text()
+    city = (STATIC / "neo-city.js").read_text()
     card = (ROOT / "card" / "card.js").read_text()
 
     # Only the translations the drawing uses
@@ -88,11 +90,15 @@ def main() -> None:
     bundle = "\n".join([
         "// ShuffLLM card for Home Assistant. Built by scripts/build_card.py",
         f"// from card/card.js and ShuffLLM {app_version} (static/makers.js,",
-        "// static/share-draw.js, static/i18n). GPL-3.0. Don't edit: rebuild.",
+        "// static/neo-city.js, static/share-draw.js, static/i18n). GPL-3.0.",
+        "// Don't edit: rebuild.",
         "(function () {",
         "const NS = {};",
         "(function (window) {",
         makers,
+        "})(NS);",
+        "(function (window) {",
+        city,
         "})(NS);",
         "(function (window) {",
         draw,
