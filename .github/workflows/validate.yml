@@ -1,6 +1,7 @@
-# The checks the Marketplace's default list (HACS) requires: Home Assistant's
-# hassfest and the HACS repository validation. They must pass before the
-# repo can be submitted to hacs/default.
+# Home Assistant's hassfest and the HACS repository validator. Both must pass
+# before the repo can be submitted to hacs/default for the Marketplace catalog.
+# HACS became the Home Assistant Marketplace in 2026.11; the validator
+# (hacs/action) and the list (hacs/default) kept their names.
 name: Validate
 
 on:
@@ -17,7 +18,7 @@ jobs:
       - uses: actions/checkout@v5
       - uses: home-assistant/actions/hassfest@master
 
-  # HACS only validates public repositories: while this one is private, the
+  # The validator only checks public repositories: while this one is private, the
   # job passes with a notice instead of failing on every push and every night.
   hacs:
     runs-on: ubuntu-latest
@@ -29,7 +30,7 @@ jobs:
           REPO: ${{ github.repository }}
         run: |
           if [ "$(gh api "repos/$REPO" --jq .private)" = "true" ]; then
-            echo "::notice::HACS validation skipped: it only works on public repositories, and this one is private."
+            echo "::notice::Marketplace (HACS) validation skipped: it only works on public repositories, and this one is private."
             echo "private=true" >> "$GITHUB_OUTPUT"
           fi
       - if: steps.visibility.outputs.private != 'true'
