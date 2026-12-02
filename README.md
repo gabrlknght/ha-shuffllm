@@ -3,6 +3,15 @@
 <h1 align="center">ShuffLLM for Home Assistant</h1>
 
 <p align="center">
+  <a href="https://github.com/gabrlknght/ha-shuffllm/releases/latest"><img alt="Latest release" src="https://img.shields.io/github/v/release/gabrlknght/ha-shuffllm?label=release&color=5b9cff"></a>
+  <img alt="Home Assistant 2025.2+" src="https://img.shields.io/badge/Home%20Assistant-2025.2%2B-18bcf2">
+  <img alt="Installs from the Home Assistant Marketplace" src="https://img.shields.io/badge/installs%20from-Marketplace-18bcf2">
+  <a href="LICENSE"><img alt="License: GPL v3" src="https://img.shields.io/badge/license-GPLv3-5b9cff"></a>
+  <img alt="Local push: no cloud" src="https://img.shields.io/badge/iot%20class-local%20push-34d399">
+  <img alt="7 languages" src="https://img.shields.io/badge/languages-7-8a96a8">
+</p>
+
+<p align="center">
   <a href="https://ko-fi.com/sevendaysin"><img src="https://ko-fi.com/img/githubbutton_sm.svg" alt="Support ShuffLLM on Ko-fi"></a>
 </p>
 
