@@ -20,7 +20,7 @@ from homeassistant.helpers.aiohttp_client import async_get_clientsession
 from homeassistant.helpers.typing import ConfigType
 
 from .api import ShuffllmClient
-from .const import CARD_FILE, CONF_TOKEN, CONF_URL, DOMAIN, FRONTEND_URL
+from .const import CARD_FILE, CONF_TOKEN, CONF_URL, CONF_VERIFY_SSL, DOMAIN, FRONTEND_URL
 from .coordinator import ShuffllmConfigEntry, ShuffllmCoordinator
 
 _LOGGER = logging.getLogger(__name__)
@@ -43,7 +43,8 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
 
 
 async def async_setup_entry(hass: HomeAssistant, entry: ShuffllmConfigEntry) -> bool:
-    client = ShuffllmClient(async_get_clientsession(hass), entry.data[CONF_URL], entry.data.get(CONF_TOKEN))
+    session = async_get_clientsession(hass, verify_ssl=entry.data.get(CONF_VERIFY_SSL, True))
+    client = ShuffllmClient(session, entry.data[CONF_URL], entry.data.get(CONF_TOKEN))
     coordinator = ShuffllmCoordinator(hass, entry, client)
     await coordinator.async_config_entry_first_refresh()
     entry.runtime_data = coordinator

@@ -6,11 +6,13 @@
         "description": "Run ShuffLLM where Home Assistant can reach it (the installed service, `--serve`, or Docker). In the app, open Share → Home Assistant to see its address and make a read-only token.",
         "data": {
           "url": "Address",
-          "token": "Read-only token"
+          "token": "Read-only token",
+          "verify_ssl": "Verify the server's certificate"
         },
         "data_description": {
-          "url": "For example http://192.168.1.20:9876",
-          "token": "Starts with ldb_ro_. Leave it empty if the app's sign-in is off (ACCESS_KEY=off)."
+          "url": "For example {http_example}, or {https_example} behind a reverse proxy. A port goes after the address with a colon; https:// without one uses 443.",
+          "token": "Starts with ldb_ro_. Leave it empty if the app's sign-in is off (ACCESS_KEY=off).",
+          "verify_ssl": "Leave it on. Turn it off only for an https:// address whose certificate is self-signed or from your own CA, such as Caddy's local one."
         }
       },
       "reauth_confirm": {
@@ -24,15 +26,18 @@
         "title": "Change the address or token",
         "data": {
           "url": "Address",
-          "token": "Read-only token"
+          "token": "Read-only token",
+          "verify_ssl": "Verify the server's certificate"
         },
         "data_description": {
-          "token": "Leave it empty to keep the current token."
+          "token": "Leave it empty to keep the current token.",
+          "verify_ssl": "Leave it on. Turn it off only for an https:// address whose certificate is self-signed or from your own CA, such as Caddy's local one."
         }
       }
     },
     "error": {
-      "cannot_connect": "Couldn't reach ShuffLLM at that address. Check that the app is running and reachable on your network, and that the port is right.",
+      "cannot_connect": "Couldn't reach ShuffLLM at that address. Check that the app is running and reachable from Home Assistant, and that the address has the right port (such as :9876). The Home Assistant log says what went wrong.",
+      "cert_untrusted": "The server's HTTPS certificate isn't trusted: it's self-signed or from a private CA. If this is your own server, turn off Verify the server's certificate and try again.",
       "invalid_auth": "The app didn't accept the token. Make a new one in Share → Home Assistant.",
       "rate_limited": "Too many wrong tokens from Home Assistant in the last minute. Wait a minute, then try again."
     },

@@ -6,11 +6,13 @@
         "description": "Rode o ShuffLLM onde o Home Assistant consiga alcançá-lo (o serviço instalado, `--serve` ou Docker). No app, abra Compartilhar → Home Assistant para ver o endereço e criar um token somente leitura.",
         "data": {
           "url": "Endereço",
-          "token": "Token somente leitura"
+          "token": "Token somente leitura",
+          "verify_ssl": "Verificar o certificado do servidor"
         },
         "data_description": {
-          "url": "Por exemplo http://192.168.1.20:9876",
-          "token": "Começa com ldb_ro_. Deixe vazio se o login do app estiver desligado (ACCESS_KEY=off)."
+          "url": "Por exemplo {http_example}, ou {https_example} atrás de um proxy reverso. A porta vem depois do endereço com dois-pontos; https:// sem porta usa a 443.",
+          "token": "Começa com ldb_ro_. Deixe vazio se o login do app estiver desligado (ACCESS_KEY=off).",
+          "verify_ssl": "Deixe ativado. Desative só para um endereço https:// cujo certificado seja autoassinado ou da sua própria CA, como a local do Caddy."
         }
       },
       "reauth_confirm": {
@@ -24,15 +26,18 @@
         "title": "Mudar o endereço ou o token",
         "data": {
           "url": "Endereço",
-          "token": "Token somente leitura"
+          "token": "Token somente leitura",
+          "verify_ssl": "Verificar o certificado do servidor"
         },
         "data_description": {
-          "token": "Deixe vazio para manter o token atual."
+          "token": "Deixe vazio para manter o token atual.",
+          "verify_ssl": "Deixe ativado. Desative só para um endereço https:// cujo certificado seja autoassinado ou da sua própria CA, como a local do Caddy."
         }
       }
     },
     "error": {
-      "cannot_connect": "Não foi possível acessar o ShuffLLM nesse endereço. Verifique se o app está rodando, se está acessível na sua rede e se a porta está certa.",
+      "cannot_connect": "Não foi possível acessar o ShuffLLM nesse endereço. Verifique se o app está rodando e acessível a partir do Home Assistant, e se o endereço tem a porta certa (como :9876). O log do Home Assistant diz o que deu errado.",
+      "cert_untrusted": "O certificado HTTPS do servidor não é confiável: é autoassinado ou de uma CA privada. Se o servidor é seu, desative Verificar o certificado do servidor e tente de novo.",
       "invalid_auth": "O app não aceitou o token. Crie um novo em Compartilhar → Home Assistant.",
       "rate_limited": "Muitos tokens errados vindos do Home Assistant no último minuto. Espere um minuto e tente de novo."
     },

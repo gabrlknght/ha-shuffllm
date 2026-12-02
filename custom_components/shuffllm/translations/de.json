@@ -6,11 +6,13 @@
         "description": "Starte ShuffLLM dort, wo Home Assistant es erreicht (der installierte Dienst, `--serve` oder Docker). Öffne in der App Teilen → Home Assistant: Dort stehen die Adresse und ein schreibgeschütztes Token.",
         "data": {
           "url": "Adresse",
-          "token": "Schreibgeschütztes Token"
+          "token": "Schreibgeschütztes Token",
+          "verify_ssl": "Zertifikat des Servers prüfen"
         },
         "data_description": {
-          "url": "Zum Beispiel http://192.168.1.20:9876",
-          "token": "Beginnt mit ldb_ro_. Leer lassen, wenn die Anmeldung der App aus ist (ACCESS_KEY=off)."
+          "url": "Zum Beispiel {http_example} oder {https_example} hinter einem Reverse Proxy. Ein Port steht mit Doppelpunkt hinter der Adresse; https:// ohne Port nutzt 443.",
+          "token": "Beginnt mit ldb_ro_. Leer lassen, wenn die Anmeldung der App aus ist (ACCESS_KEY=off).",
+          "verify_ssl": "Lass es an. Schalte es nur für eine https://-Adresse aus, deren Zertifikat selbstsigniert ist oder von deiner eigenen CA stammt, etwa der lokalen von Caddy."
         }
       },
       "reauth_confirm": {
@@ -24,15 +26,18 @@
         "title": "Adresse oder Token ändern",
         "data": {
           "url": "Adresse",
-          "token": "Schreibgeschütztes Token"
+          "token": "Schreibgeschütztes Token",
+          "verify_ssl": "Zertifikat des Servers prüfen"
         },
         "data_description": {
-          "token": "Leer lassen, um das aktuelle Token zu behalten."
+          "token": "Leer lassen, um das aktuelle Token zu behalten.",
+          "verify_ssl": "Lass es an. Schalte es nur für eine https://-Adresse aus, deren Zertifikat selbstsigniert ist oder von deiner eigenen CA stammt, etwa der lokalen von Caddy."
         }
       }
     },
     "error": {
-      "cannot_connect": "ShuffLLM ist unter dieser Adresse nicht erreichbar. Prüfe, ob die App läuft, im Netzwerk erreichbar ist und der Port stimmt.",
+      "cannot_connect": "ShuffLLM ist unter dieser Adresse nicht erreichbar. Prüfe, ob die App läuft und von Home Assistant aus erreichbar ist und ob die Adresse den richtigen Port hat (etwa :9876). Im Home-Assistant-Protokoll steht, was schiefging.",
+      "cert_untrusted": "Dem HTTPS-Zertifikat des Servers wird nicht vertraut: Es ist selbstsigniert oder stammt von einer privaten CA. Wenn das dein eigener Server ist, schalte Zertifikat des Servers prüfen aus und versuch es noch einmal.",
       "invalid_auth": "Die App hat das Token nicht angenommen. Erstelle ein neues unter Teilen → Home Assistant.",
       "rate_limited": "Zu viele falsche Tokens von Home Assistant in der letzten Minute. Warte eine Minute und versuche es dann erneut."
     },

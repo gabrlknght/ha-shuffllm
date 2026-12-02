@@ -68,7 +68,7 @@ async def test_flow_needs_the_token(hass: HomeAssistant) -> None:
     token = await hass.async_add_executor_job(make_token)
     result = await hass.config_entries.flow.async_configure(result["flow_id"], {"url": DECK_URL.rstrip("/") + "/", "token": token})
     assert result["type"] is FlowResultType.CREATE_ENTRY
-    assert result["data"] == {"url": DECK_URL.rstrip("/"), "token": token}
+    assert result["data"] == {"url": DECK_URL.rstrip("/"), "token": token, "verify_ssl": True}
     await hass.async_block_till_done()
 
     # The same app twice: refused

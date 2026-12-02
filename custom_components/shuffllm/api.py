@@ -26,6 +26,11 @@ class ShuffllmRateLimited(ShuffllmError):
     """Too many wrong tokens from this address in the last minute."""
 
 
+class ShuffllmCertError(ShuffllmError):
+    """The app answered over HTTPS with a certificate Home Assistant doesn't
+    trust: self-signed, or from a private CA such as Caddy's local one."""
+
+
 class ShuffllmClient:
     """Reads one ShuffLLM app."""
 
@@ -56,6 +61,8 @@ class ShuffllmClient:
                 data = await resp.json(content_type=None)
         except ShuffllmError:
             raise
+        except aiohttp.ClientConnectorCertificateError as err:
+            raise ShuffllmCertError(str(err)) from err
         except (TimeoutError, aiohttp.ClientError, ValueError) as err:
             raise ShuffllmError(str(err) or type(err).__name__) from err
         if not isinstance(data, dict) or data.get("app") not in ("shuffllm", "llm-deckbuilder"):

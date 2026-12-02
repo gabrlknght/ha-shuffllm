@@ -6,11 +6,13 @@
         "description": "Lancez ShuffLLM là où Home Assistant peut le joindre (le service installé, `--serve` ou Docker). Dans l'app, ouvrez Partager → Home Assistant pour voir son adresse et créer un jeton en lecture seule.",
         "data": {
           "url": "Adresse",
-          "token": "Jeton en lecture seule"
+          "token": "Jeton en lecture seule",
+          "verify_ssl": "Vérifier le certificat du serveur"
         },
         "data_description": {
-          "url": "Par exemple http://192.168.1.20:9876",
-          "token": "Commence par ldb_ro_. Laissez vide si la connexion de l'app est désactivée (ACCESS_KEY=off)."
+          "url": "Par exemple {http_example}, ou {https_example} derrière un proxy inverse. Le port suit l'adresse après deux-points ; https:// sans port utilise le 443.",
+          "token": "Commence par ldb_ro_. Laissez vide si la connexion de l'app est désactivée (ACCESS_KEY=off).",
+          "verify_ssl": "Laissez-le activé. Désactivez-le seulement pour une adresse https:// dont le certificat est autosigné ou émis par votre propre CA, comme celle de Caddy."
         }
       },
       "reauth_confirm": {
@@ -24,15 +26,18 @@
         "title": "Changer l'adresse ou le jeton",
         "data": {
           "url": "Adresse",
-          "token": "Jeton en lecture seule"
+          "token": "Jeton en lecture seule",
+          "verify_ssl": "Vérifier le certificat du serveur"
         },
         "data_description": {
-          "token": "Laissez vide pour garder le jeton actuel."
+          "token": "Laissez vide pour garder le jeton actuel.",
+          "verify_ssl": "Laissez-le activé. Désactivez-le seulement pour une adresse https:// dont le certificat est autosigné ou émis par votre propre CA, comme celle de Caddy."
         }
       }
     },
     "error": {
-      "cannot_connect": "Impossible de joindre ShuffLLM à cette adresse. Vérifiez que l'app tourne, qu'elle est accessible sur votre réseau et que le port est le bon.",
+      "cannot_connect": "Impossible de joindre ShuffLLM à cette adresse. Vérifiez que l'app tourne et qu'elle est accessible depuis Home Assistant, et que l'adresse contient le bon port (comme :9876). Le journal de Home Assistant indique ce qui n'a pas marché.",
+      "cert_untrusted": "Le certificat HTTPS du serveur n'est pas reconnu : il est autosigné ou émis par une CA privée. Si c'est votre propre serveur, désactivez Vérifier le certificat du serveur et réessayez.",
       "invalid_auth": "L'app n'a pas accepté le jeton. Créez-en un nouveau dans Partager → Home Assistant.",
       "rate_limited": "Trop de jetons erronés depuis Home Assistant dans la dernière minute. Attendez une minute, puis réessayez."
     },

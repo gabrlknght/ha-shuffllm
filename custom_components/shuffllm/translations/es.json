@@ -6,11 +6,13 @@
         "description": "Ejecuta ShuffLLM donde Home Assistant pueda alcanzarlo (el servicio instalado, `--serve` o Docker). En la app, abre Compartir → Home Assistant para ver su dirección y crear un token de solo lectura.",
         "data": {
           "url": "Dirección",
-          "token": "Token de solo lectura"
+          "token": "Token de solo lectura",
+          "verify_ssl": "Verificar el certificado del servidor"
         },
         "data_description": {
-          "url": "Por ejemplo http://192.168.1.20:9876",
-          "token": "Empieza por ldb_ro_. Déjalo vacío si el inicio de sesión de la app está desactivado (ACCESS_KEY=off)."
+          "url": "Por ejemplo {http_example}, o {https_example} detrás de un proxy inverso. El puerto va tras la dirección con dos puntos; https:// sin puerto usa el 443.",
+          "token": "Empieza por ldb_ro_. Déjalo vacío si el inicio de sesión de la app está desactivado (ACCESS_KEY=off).",
+          "verify_ssl": "Déjalo activado. Desactívalo solo para una dirección https:// cuyo certificado sea autofirmado o de tu propia CA, como la local de Caddy."
         }
       },
       "reauth_confirm": {
@@ -24,15 +26,18 @@
         "title": "Cambiar la dirección o el token",
         "data": {
           "url": "Dirección",
-          "token": "Token de solo lectura"
+          "token": "Token de solo lectura",
+          "verify_ssl": "Verificar el certificado del servidor"
         },
         "data_description": {
-          "token": "Déjalo vacío para conservar el token actual."
+          "token": "Déjalo vacío para conservar el token actual.",
+          "verify_ssl": "Déjalo activado. Desactívalo solo para una dirección https:// cuyo certificado sea autofirmado o de tu propia CA, como la local de Caddy."
         }
       }
     },
     "error": {
-      "cannot_connect": "No se pudo conectar con ShuffLLM en esa dirección. Comprueba que la app esté en marcha y accesible en tu red, y que el puerto sea correcto.",
+      "cannot_connect": "No se pudo conectar con ShuffLLM en esa dirección. Comprueba que la app esté en marcha y sea accesible desde Home Assistant, y que la dirección tenga el puerto correcto (como :9876). El registro de Home Assistant indica qué falló.",
+      "cert_untrusted": "El certificado HTTPS del servidor no es de confianza: es autofirmado o de una CA privada. Si es tu propio servidor, desactiva Verificar el certificado del servidor y vuelve a intentarlo.",
       "invalid_auth": "La app no aceptó el token. Crea uno nuevo en Compartir → Home Assistant.",
       "rate_limited": "Demasiados tokens incorrectos desde Home Assistant en el último minuto. Espera un minuto y vuelve a intentarlo."
     },

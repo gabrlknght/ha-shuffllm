@@ -6,11 +6,13 @@
         "description": "请在 Home Assistant 能访问到的地方运行 ShuffLLM（已安装的服务、`--serve` 或 Docker）。在应用中打开 分享 → Home Assistant，可以查看地址并创建只读令牌。",
         "data": {
           "url": "地址",
-          "token": "只读令牌"
+          "token": "只读令牌",
+          "verify_ssl": "验证服务器证书"
         },
         "data_description": {
-          "url": "例如 http://192.168.1.20:9876",
-          "token": "以 ldb_ro_ 开头。如果应用的登录已关闭（ACCESS_KEY=off），请留空。"
+          "url": "例如 {http_example}，或反向代理后面的 {https_example}。端口用冒号写在地址后面；https:// 不写端口时使用 443。",
+          "token": "以 ldb_ro_ 开头。如果应用的登录已关闭（ACCESS_KEY=off），请留空。",
+          "verify_ssl": "请保持开启。只有当 https:// 地址的证书是自签名的，或来自你自己的 CA（例如 Caddy 的本地 CA）时才关闭。"
         }
       },
       "reauth_confirm": {
@@ -24,15 +26,18 @@
         "title": "更改地址或令牌",
         "data": {
           "url": "地址",
-          "token": "只读令牌"
+          "token": "只读令牌",
+          "verify_ssl": "验证服务器证书"
         },
         "data_description": {
-          "token": "留空则保留当前令牌。"
+          "token": "留空则保留当前令牌。",
+          "verify_ssl": "请保持开启。只有当 https:// 地址的证书是自签名的，或来自你自己的 CA（例如 Caddy 的本地 CA）时才关闭。"
         }
       }
     },
     "error": {
-      "cannot_connect": "无法通过该地址连接到 ShuffLLM。请确认应用正在运行、可以在你的网络中访问，并且端口正确。",
+      "cannot_connect": "无法通过该地址连接到 ShuffLLM。请确认应用正在运行、Home Assistant 可以访问它，并且地址里的端口正确（例如 :9876）。Home Assistant 日志中记录了具体原因。",
+      "cert_untrusted": "服务器的 HTTPS 证书不受信任：它是自签名的，或来自私有 CA。如果这是你自己的服务器，请关闭“验证服务器证书”后重试。",
       "invalid_auth": "应用没有接受该令牌。请在 分享 → Home Assistant 中创建一个新令牌。",
       "rate_limited": "过去一分钟内来自 Home Assistant 的错误令牌太多。请等一分钟后再试。"
     },

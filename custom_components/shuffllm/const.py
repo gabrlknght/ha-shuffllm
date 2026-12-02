@@ -6,6 +6,9 @@ DOMAIN = "shuffllm"
 
 CONF_URL = "url"
 CONF_TOKEN = "token"
+# Off only for an app behind HTTPS with a self-signed or private-CA
+# certificate. Entries made before 0.9.1 don't have it and verify.
+CONF_VERIFY_SSL = "verify_ssl"
 
 # The event stream brings changes within a second; polling only covers a
 # stream that's down (the app restarting, the network dropping).
