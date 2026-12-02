@@ -60,6 +60,10 @@ The views are the same images as the app's Share dialog, in any of the fixed sha
     <td width="36%" align="center"><img src="images/share-deck-square.png" alt="A square image in the light theme: six kept models laid out as trading cards"><br><sub><code>mode: deck</code> · <code>size: square</code> · <code>theme: light</code></sub></td>
     <td width="36%" align="center"><img src="images/share-card-desktop.png" alt="A 16:9 image: one card with its rank, score, details and note beside it"><br><sub><code>mode: card</code> · <code>size: desktop</code></sub></td>
   </tr>
+  <tr>
+    <td width="28%" align="center"><img src="images/share-tiers-phone.png" alt="A phone-shaped tier list in Neo Skyline: neon S to F labels, each card's logo and name in its row, rows S, A and C tinted in their own colours, the city along the bottom"><br><sub><code>mode: tiers</code> · <code>size: phone</code> · <code>theme: neo</code></sub></td>
+    <td width="72%" colspan="2"></td>
+  </tr>
 </table>
 
 Every option is in the card editor, with a live preview:

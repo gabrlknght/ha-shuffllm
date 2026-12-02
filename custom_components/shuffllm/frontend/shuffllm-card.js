@@ -1,5 +1,5 @@
 // ShuffLLM card for Home Assistant. Built by scripts/build_card.py
-// from card/card.js and ShuffLLM v0.9.0-rc.1-16-g28b83d0 (static/makers.js,
+// from card/card.js and ShuffLLM v0.9.0-rc.1-19-gba535d5 (static/makers.js,
 // static/neo-city.js, static/share-draw.js, static/i18n). GPL-3.0.
 // Don't edit: rebuild.
 (function () {
@@ -1211,7 +1211,7 @@ const NS = {};
         // Neo Skyline: the rows end above the dense part of the city, so the F row
         // never sits on the buildings (they fade in over their top 40%)
         if (P.neon && box.H && !opts.fit) bottom = Math.min(bottom, box.H - Math.round(Math.min(box.H * 0.3, Math.max(box.H * 0.22, box.W * 0.34))) * 0.72 - noteH);
-        const rowH = opts.fit ? TIER_FIT_ROW * u : Math.min(190 * u, (bottom - box.y - gap * (n - 1)) / n); // fitted: the height fitBody planned
+        const rowH = opts.fit ? TIER_FIT_ROW * u : Math.min((n <= 5 ? 250 : 190) * u, (bottom - box.y - gap * (n - 1)) / n); // fitted: the height fitBody planned. Five star rows may grow taller than seven tier rows
         const lw = Math.max(84 * u, Math.min(rowH * 0.95, 150 * u)), cx0 = box.x + lw + 14 * u, cellW = box.x + box.w - cx0;
         const f = tierChipFit(c, rows, cellW, rowH, u);
         let shown = 0;
