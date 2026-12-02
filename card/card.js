@@ -14,7 +14,7 @@ const SAVE_KEY = entity => `shuffllm-card:last:${entity}`;
 function saveScoreboard(entity, a) {
   if (!entity) return;
   try {
-    localStorage.setItem(SAVE_KEY(entity), JSON.stringify({ revision: a.revision, app_url: a.app_url, models: a.models, history: a.history }));
+    localStorage.setItem(SAVE_KEY(entity), JSON.stringify({ revision: a.revision, app_url: a.app_url, models: a.models, history: a.history, grading: a.grading }));
   } catch (e) { /* private mode or full: the in-memory copy still works */ }
 }
 function savedScoreboard(entity) {
@@ -24,7 +24,7 @@ function savedScoreboard(entity) {
   } catch (e) { return null; }
 }
 const LANGS = Object.keys(STRINGS);
-const MODES = ['board', 'deck', 'card', 'stats', 'trends'];
+const MODES = ['board', 'tiers', 'deck', 'card', 'stats', 'trends'];
 const SIZE_NAMES = ['auto', 'phone', 'square', 'desktop'];
 // size: auto draws for the card's own width, with body text at TEXT_PX (or
 // the browser's text size, if that's larger, up to TEXT_MAX)
@@ -38,7 +38,7 @@ const DEFAULTS = {
 };
 // Tab labels: the app's own view names
 const SITE = 'https://harbinger-industries.net';
-const TAB_LABEL = { board: 'view.board', deck: 'view.deck', card: 'share.titleCard', stats: 'view.stats', trends: 'view.trends' };
+const TAB_LABEL = { board: 'view.board', tiers: 'view.tiers', deck: 'view.deck', card: 'share.titleCard', stats: 'view.stats', trends: 'view.trends' };
 
 // ── Fonts: the app's own, added to the page once ──
 // Same Latin subset as the app's fonts.css: other scripts fall back to
@@ -341,6 +341,7 @@ class ShuffllmCard extends HTMLElement {
     const R = NS.ShareDraw.renderer({
       models: () => models, history: () => (st.attributes.history && st.attributes.history.days ? st.attributes.history : null), t, lang: () => lang, makers: NS.makers,
       theme: () => theme, asset: p => BASE + p, fontsReady, neoCity: NS.neoCity,
+      grading: () => st.attributes.grading || null, // stars, tiers or both, and the row colours: as in the app
     });
     const opts = {
       mode, size: cfg.size, fit: this._fit(), theme, palette, brand: cfg.brand === 'off' ? 'off' : 'mark',
@@ -414,7 +415,7 @@ class ShuffllmCard extends HTMLElement {
       schema: withDefaults([
         { name: 'entity', required: true, selector: { entity: { filter: { integration: 'shuffllm', domain: 'sensor' } } } },
         { type: 'grid', name: '', schema: [
-          { name: 'mode', selector: { select: { mode: 'dropdown', options: ['board', 'deck', 'card', 'stats', 'trends'].map(v => opt(v, 'ha.opt.' + v)) } } },
+          { name: 'mode', selector: { select: { mode: 'dropdown', options: MODES.map(v => opt(v, 'ha.opt.' + v)) } } },
           { name: 'size', selector: { select: { mode: 'dropdown', options: ['auto', 'square', 'desktop', 'phone'].map(v => opt(v, 'ha.size.' + v)) } } },
           { name: 'theme', selector: { select: { mode: 'dropdown', options: [...['auto', 'clear', 'dark', 'light'].map(v => opt(v, 'ha.theme.' + v)), opt('neo', 'Neo Skyline')] } } },
         ] },

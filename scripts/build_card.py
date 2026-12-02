@@ -21,7 +21,7 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-APP = Path(sys.argv[1]) if len(sys.argv) > 1 else ROOT.parent / "shuffllm"
+APP = Path(sys.argv[1]) if len(sys.argv) > 1 else ROOT.parent / "shuffllm-release"
 STATIC = APP / "static"
 OUT = ROOT / "custom_components" / "shuffllm" / "frontend"
 LANGS = ["en", "es", "fr", "de", "pt-BR", "ja", "zh-CN"]
@@ -33,6 +33,7 @@ EN_TITLES = {
     "share.titleDeck": "My LLM Deck",
     "share.titleStats": "My LLM Stats",
     "share.titleTrends": "My LLM Trends",
+    "share.titleTiers": "My LLM Tier List",
     "share.titleCard": "My Pick",
     "stats.byMaker": "By Maker",
     "stats.mind": "Flip-Flops",

@@ -100,7 +100,7 @@ class TopModelSensor(DeckSensor):
     """The best kept model. Its attributes hold the whole scoreboard, which
     the dashboard card draws from; the recorder skips that part."""
 
-    _unrecorded_attributes = frozenset({"models", "revision", "history"})
+    _unrecorded_attributes = frozenset({"models", "revision", "history", "grading"})
 
     @property
     def extra_state_attributes(self) -> dict[str, Any]:
@@ -119,4 +119,6 @@ class TopModelSensor(DeckSensor):
             "models": d.get("models") or [],
             # The Stats view's battle-record summary (app 1.0+; empty from older apps)
             "history": d.get("history") or {},
+            # The deck's grading (app 0.9+): stars, tiers or both, and the Tiers rows' colours
+            "grading": d.get("grading") or {},
         }

@@ -1,6 +1,7 @@
 {
  "en": {
   "ha.opt.board": "Ranks board",
+  "ha.opt.tiers": "Tier list",
   "ha.opt.deck": "A deck you pick",
   "ha.opt.card": "One card",
   "ha.opt.stats": "Stats",
@@ -45,6 +46,7 @@
  },
  "de": {
   "ha.opt.board": "Bestenliste",
+  "ha.opt.tiers": "Tier-Liste",
   "ha.opt.deck": "Ein Stapel nach Wahl",
   "ha.opt.card": "Eine Karte",
   "ha.opt.stats": "Statistik",
@@ -89,6 +91,7 @@
  },
  "es": {
   "ha.opt.board": "Clasificación",
+  "ha.opt.tiers": "Lista de niveles",
   "ha.opt.deck": "Una baraja a tu elección",
   "ha.opt.card": "Una carta",
   "ha.opt.stats": "Estadísticas",
@@ -133,6 +136,7 @@
  },
  "fr": {
   "ha.opt.board": "Classement",
+  "ha.opt.tiers": "Classement par niveaux",
   "ha.opt.deck": "Un paquet au choix",
   "ha.opt.card": "Une carte",
   "ha.opt.stats": "Statistiques",
@@ -177,6 +181,7 @@
  },
  "ja": {
   "ha.opt.board": "ランキング",
+  "ha.opt.tiers": "ティア表",
   "ha.opt.deck": "選んだデッキ",
   "ha.opt.card": "カード 1 枚",
   "ha.opt.stats": "統計",
@@ -221,6 +226,7 @@
  },
  "pt-BR": {
   "ha.opt.board": "Ranking",
+  "ha.opt.tiers": "Lista de tiers",
   "ha.opt.deck": "Um baralho à sua escolha",
   "ha.opt.card": "Uma carta",
   "ha.opt.stats": "Estatísticas",
@@ -265,6 +271,7 @@
  },
  "zh-CN": {
   "ha.opt.board": "排行榜",
+  "ha.opt.tiers": "等级榜",
   "ha.opt.deck": "自选牌组",
   "ha.opt.card": "单张卡片",
   "ha.opt.stats": "统计",

@@ -12,7 +12,7 @@ Put your [ShuffLLM](https://github.com/gabrlknght/shuffllm) rankings, stats and 
 
 - **Live.** The card redraws within a second of any keep, drop or rating in the app.
 - **Looks native.** Left on Follow Home Assistant, it uses Home Assistant's own card header and your theme's colours, light or dark.
-- **Five views.** The Ranks board, a deck you pick, one card, Stats, or Trends. Optional tabs switch between your view, Stats and Trends.
+- **Six views.** The Ranks board, your tier list, a deck you pick, one card, Stats, or Trends. Optional tabs switch between your view, Stats and Trends.
 - **Any column.** `size: auto` lays it out for the card's width, or pick square, 16:9 or 9:16.
 - **Read-only.** Home Assistant gets a token that can read your rankings and nothing else.
 - **Sensors too.** The top model and your kept, dropped and new counts, ready for automations.
@@ -71,7 +71,7 @@ Or in YAML:
 ```yaml
 type: custom:shuffllm-card
 entity: sensor.shuffllm_top_model
-mode: board        # board | deck | card | stats | trends
+mode: board        # board | tiers | deck | card | stats | trends
 size: square       # auto (fit to the card) | square | desktop (16:9) | phone (9:16)
 theme: auto        # auto (like a built-in card) | clear | dark | light | neo
 branding: true     # the small Harbinger mark at the bottom; false hides it
@@ -95,6 +95,8 @@ tabs: false        # tabs above the image: this view, Stats and Trends (Ranks fi
 ```
 
 `size: auto` lays the card out for its own width instead of shrinking a fixed picture: body text shows at about 14 px (more if your browser's text size is larger, up to 16 px), narrow columns get one-column layouts and two-line rows, and the card grows as tall as its content. The fixed shapes draw a 1080-pixel image, so in a narrow column their text is small.
+
+`mode: tiers` draws the app's Tiers view: rows S to F (5★ to 1★ if your deck grades in stars) in the row colours you picked in the app, each card's logo and name in its row, in ladder order. Model names on a coloured row are dark or light, whichever reads better on that colour. When your deck grades in tiers or both, Ranks rows end in the card's rank badge and `mode: card` stamps it on the card. The grading and row colours come from the app (ShuffLLM 0.9 or later), so there's nothing to set here.
 
 `mode: trends` sums up the last 30 days in a few plain sentences: a green **Rising** list (your #1 holding, the maker of the month, newcomers, climbers and why they climbed) and a red **Falling** list (cards that slipped and why, drops, and cards you keep changing your mind on). `insights` sets 3 or 5 per side. It's worked out from your own keeps, drops and ratings with plain rules, no AI involved, and it's the same list as the Trends panel in the app's Stats view.
 
