@@ -3,7 +3,7 @@
 <h1 align="center">ShuffLLM for Home Assistant</h1>
 
 <p align="center">
-  <a href="https://ko-fi.com/Z8P22B24DK"><img src="https://ko-fi.com/img/githubbutton_sm.svg" alt="Support ShuffLLM on Ko-fi"></a>
+  <a href="https://ko-fi.com/sevendaysin"><img src="https://ko-fi.com/img/githubbutton_sm.svg" alt="Support ShuffLLM on Ko-fi"></a>
 </p>
 
 Put your [ShuffLLM](https://github.com/gabrlknght/shuffllm) rankings, stats and trends on a Home Assistant dashboard. The card draws with the same code as the app's Share dialog, so what's on your dashboard matches what you'd share.
@@ -169,7 +169,7 @@ The Home Assistant logo in the header (`images/header.svg`) is a trademark of th
 ---
 
 <p align="center">
-  <a href="https://ko-fi.com/Z8P22B24DK"><img src="https://ko-fi.com/img/githubbutton_sm.svg" alt="Support ShuffLLM on Ko-fi"></a>
+  <a href="https://ko-fi.com/sevendaysin"><img src="https://ko-fi.com/img/githubbutton_sm.svg" alt="Support ShuffLLM on Ko-fi"></a>
 </p>
 
 <p align="center">
